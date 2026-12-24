@@ -210,6 +210,14 @@
       cursor: pointer;
     }
     .nick-gen-btn:active { opacity: 0.85; }
+    .nick-link-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; min-height: 32px; }
+    .nick-text-btn {
+      border: 0; background: transparent; padding: 6px 2px; cursor: pointer;
+      font-size: 13px; font-weight: 700; color: #111315; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .nick-text-btn-right { margin-left: auto; }
+    .signup-box { margin-top: 4px; }
+    .signup-note { margin: 4px 2px 0; font-size: 12px; font-weight: 600; color: #3f4a41; line-height: 1.5; }
     .nick-gen-btn-full { flex: 1; width: 100%; }
     .nick-suggest-box {
       display: flex;
@@ -322,10 +330,17 @@
             placeholder="닉네임 입력 (최대 20자)"
             autocomplete="username"
           />
-          <div class="nick-gen-row">
-            <button type="button" id="btnGenNickname" class="nick-gen-btn nick-gen-btn-full">닉네임 생성</button>
+          <div class="nick-link-row">
+            <button type="button" id="btnBackToLogin" class="nick-text-btn hidden">기존 계정으로 로그인하기</button>
+            <button type="button" id="btnShowSignup" class="nick-text-btn nick-text-btn-right">닉네임 생성</button>
           </div>
-          <div id="nickSuggestBox" class="nick-suggest-box hidden"></div>
+          <div id="signupBox" class="signup-box hidden">
+            <p id="signupNote" class="signup-note">신규 가입합니다. 닉네임을 생성하거나 직접 입력한 뒤 [다음]을 눌러 주세요.</p>
+            <div class="nick-gen-row">
+              <button type="button" id="btnGenNickname" class="nick-gen-btn nick-gen-btn-full">닉네임 생성</button>
+            </div>
+            <div id="nickSuggestBox" class="nick-suggest-box hidden"></div>
+          </div>
         </div>
         <p id="nickCheckMsg" class="nick-check-msg"></p>
         <p id="step1Error" class="error-msg"></p>
@@ -379,6 +394,7 @@
               style="font-size:12px; font-weight:600; color:#4f5660; text-decoration:underline; cursor:pointer;"
             >Google OTP 앱 열기</a>
           </div>
+          <div id="otpOpenHint" class="hidden" style="font-size:11.5px; color:#666c75; text-align:right; margin-top:2px;"></div>
         </div>
 
         <!-- 미등록 계정 전용: OTP 가이드 -->
@@ -409,9 +425,341 @@
       <button type="button" id="logoutBtn" class="outline-btn">로그아웃</button>
     </section>
 
+    <div id="langSwitch" data-i18n-skip="1" style="margin-top:18px; text-align:center; font-size:12px;">
+      <a href="#" data-lang="ko" style="color:#666c75; text-decoration:none; padding:4px 6px;">한국어</a>
+      <span style="color:#c5cad1;">·</span>
+      <a href="#" data-lang="en" style="color:#666c75; text-decoration:none; padding:4px 6px;">English</a>
+      <span style="color:#c5cad1;">·</span>
+      <a href="#" data-lang="de" style="color:#666c75; text-decoration:none; padding:4px 6px;">Deutsch</a>
+    </div>
     <footer class="footer">© 2026 sulkoo</footer>
   </main>
 
+  <script>
+    /* =====================================================================
+     * 가슈 언어 모듈 (한국어 · English · Deutsch)
+     * - 설정값 gashu_lang_v1: auto | ko | en | de (auto 는 브라우저·기기 언어)
+     * - 한국어일 때는 아무것도 하지 않는다(화면·동작이 기존과 완전히 같다).
+     * - 영어·독일어일 때는 화면에 그려진 한국어 문구를 사전으로 바꿔 보여 준다.
+     *   저장되는 데이터(분류 값 등)는 한국어 원문 그대로 둔다.
+     * ===================================================================== */
+    (function () {
+      var KEY = 'gashu_lang_v1';
+      var SUPPORTED = ['ko', 'en', 'de'];
+      function readSetting() {
+        try {
+          var v = localStorage.getItem(KEY);
+          return (v === 'ko' || v === 'en' || v === 'de') ? v : 'auto';
+        } catch (e) { return 'auto'; }
+      }
+      function detect() {
+        var list = [];
+        try { list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'ko']; } catch (e) { list = ['ko']; }
+        for (var i = 0; i < list.length; i++) {
+          var code = String(list[i] || '').toLowerCase().slice(0, 2);
+          if (SUPPORTED.indexOf(code) >= 0) return code;
+        }
+        // 지원하지 않는 언어권은 영어로 보여 준다
+        return 'en';
+      }
+      var setting = readSetting();
+      var lang = setting === 'auto' ? detect() : setting;
+      var HAN = /[가-힣]/;
+      var api = {
+        lang: lang,
+        setting: setting,
+        supported: SUPPORTED,
+        set: function (v) {
+          try {
+            if (v === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, v);
+          } catch (e) {}
+        },
+        t: function (s) { return s; },
+        apply: function () {}
+      };
+      window.GASHU_I18N = api;
+      try { document.documentElement.setAttribute('lang', lang); } catch (e) {}
+      if (lang === 'ko') return;
+
+      var L = lang === 'de' ? 1 : 0;
+      var RAW = {"가슈 | 로그인":["GASHU | Sign in","GASHU | Anmelden"],"가슈 여행 허브로 이동":["Go to GASHU travel hub","Zum GASHU Reise-Hub"],"가슈 로고":["GASHU logo","GASHU-Logo"],"최근 로그인한 계정":["Recently signed in","Zuletzt angemeldet"],"닉네임 입력 (최대 20자)":["Nickname (max 20 chars)","Spitzname (max. 20 Zeichen)"],"닉네임 생성":["Generate nickname","Spitznamen generieren"],"다음":["Next","Weiter"],"변경":["Change","Ändern"],"비밀번호 설정 (4~12자)":["Set a password (4–12 chars)","Passwort festlegen (4–12 Zeichen)"],"비밀번호 힌트 (최대 6자)":["Password hint (max 6 chars)","Passworthinweis (max. 6 Zeichen)"],"Google OTP 6자리 인증번호 입력":["Enter the 6-digit Google OTP code","6-stelligen Google-OTP-Code eingeben"],"Google OTP 앱 열기":["Open Google Authenticator","Google Authenticator öffnen"],"로그인 보안 확인":["Sign-in security check","Sicherheitsprüfung"],"관리자님의 계정을 보호하기 위해 2단계 인증이 필요합니다.":["Two-step verification is required to protect your account.","Zum Schutz deines Kontos ist eine Zwei-Faktor-Bestätigung nötig."],"모바일 기기의":["On your phone, open the","Öffne auf dem Handy die"],"Google Authenticator 앱":["Google Authenticator app","Google-Authenticator-App"],"실행":[" "," "],"인증 키입력 · 계정:":["Enter a setup key · account:","Schlüssel eingeben · Konto:"],"/ 설정 키(Base32):":["/ key (Base32):","/ Schlüssel (Base32):"],"표시된 6자리 코드 입력":["Enter the 6-digit code shown","Angezeigten 6-stelligen Code eingeben"],"Google OTP 스킴 링크 열기":["Open in Google Authenticator","In Google Authenticator öffnen"],"(미작동 시 앱에서 키 직접 입력)":["(If it does not open, enter the key in the app)","(Falls es nicht öffnet, Schlüssel in der App eingeben)"],"바로가기":["Continue","Weiter"],"시작하기":["Get started","Loslegen"],"로그아웃":["Sign out","Abmelden"],"클릭하여 복사":["Tap to copy","Zum Kopieren tippen"],"등록된 계정입니다. 다음을 누르면 로그인으로 이어집니다.":["This account exists. Tap Next to sign in.","Dieses Konto existiert. Auf „Weiter“ tippen, um dich anzumelden."],"비밀번호는 4~12자로 설정해주세요.":["The password must be 4–12 characters.","Das Passwort muss 4–12 Zeichen haben."],"비밀번호 힌트는 최대 6자까지 입력할 수 있습니다.":["The hint can be up to 6 characters.","Der Hinweis darf höchstens 6 Zeichen haben."],"Google OTP 6자리 인증번호를 입력해주세요.":["Enter the 6-digit Google OTP code.","Bitte den 6-stelligen Google-OTP-Code eingeben."],"Google OTP 인증번호가 일치하지 않습니다.":["The Google OTP code does not match.","Der Google-OTP-Code stimmt nicht."],"OTP 검증 중 오류가 발생했습니다.":["Something went wrong while checking the OTP.","Beim Prüfen des OTP ist ein Fehler aufgetreten."],"유효하지 않은 Base32 시크릿 키입니다.":["Invalid Base32 secret key.","Ungültiger Base32-Schlüssel."],"앱이 열리지 않으면 Google OTP 앱을 직접 실행해 주세요.":["If the app does not open, start Google Authenticator yourself.","Falls die App nicht öffnet, Google Authenticator bitte selbst starten."],"이미 등록된 브라우저입니다. 휴대폰의 Google OTP 앱에서 6자리 코드를 확인해 주세요.":["This browser is already set up. Check the 6-digit code in Google Authenticator on your phone.","Dieser Browser ist bereits eingerichtet. Den 6-stelligen Code in Google Authenticator auf dem Handy ablesen."],"닉네임 바꾸기":["Change nickname","Spitznamen ändern"],"새 닉네임 (최대 20자)":["New nickname (max 20 chars)","Neuer Spitzname (max. 20 Zeichen)"],"현재 사용 중인 닉네임입니다.":["This is your current nickname.","Das ist dein aktueller Spitzname."],"현재 닉네임과 같습니다.":["Same as your current nickname.","Identisch mit dem aktuellen Spitznamen."],"닉네임 변경됨":["Nickname changed","Spitzname geändert"],"닉네임이 변경되었습니다":["Nickname changed","Spitzname geändert"],"닉네임 저장에 실패했습니다.":["Could not save the nickname.","Spitzname konnte nicht gespeichert werden."],"닉네임을 입력해 주세요.":["Enter a nickname.","Bitte Spitznamen eingeben."],"첫 글자는 띄어쓰기를 쓸 수 없습니다.":["It cannot start with a space.","Darf nicht mit einem Leerzeichen beginnen."],"한글·영문·숫자·띄어쓰기만 쓸 수 있습니다.":["Only Korean, Latin letters, digits and spaces are allowed.","Nur koreanische und lateinische Buchstaben, Ziffern und Leerzeichen erlaubt."],"숫자만으로는 만들 수 없습니다.":["It cannot be digits only.","Darf nicht nur aus Ziffern bestehen."],"사용할 수 없는 표현이 들어 있습니다.":["It contains words that are not allowed.","Enthält unzulässige Ausdrücke."],"운영 예약어는 사용할 수 없습니다.":["Reserved words cannot be used.","Reservierte Wörter sind nicht erlaubt."],"이미 사용 중인 닉네임입니다.":["That nickname is already taken.","Dieser Spitzname ist bereits vergeben."],"사용할 수 있는 닉네임입니다.":["That nickname is available.","Dieser Spitzname ist frei."],"다른 기기에서 이미 사용 중인 닉네임입니다.":["That nickname is already used on another device.","Dieser Spitzname wird bereits auf einem anderen Gerät verwendet."],"기존 계정으로 로그인하기":["Sign in with an existing account","Mit bestehendem Konto anmelden"],"신규 가입합니다. 닉네임을 생성하거나 직접 입력한 뒤 [다음]을 눌러 주세요.":["You are signing up. Generate a nickname or type one, then tap [Next].","Neue Registrierung. Spitznamen generieren oder eingeben, dann [Weiter] tippen."]};
+      var EXACT = {}, PREFIX = [], SUFFIX = [];
+      Object.keys(RAW).forEach(function (k) {
+        var v = RAW[k][L];
+        if (k.charAt(0) === '^' && k.charAt(1) === ' ') PREFIX.push([k.slice(2), v]);
+        else if (k.charAt(0) === '$' && k.charAt(1) === ' ') SUFFIX.push([k.slice(2), v]);
+        else EXACT[k] = v;
+      });
+      PREFIX.sort(function (a, b) { return b[0].length - a[0].length; });
+      SUFFIX.sort(function (a, b) { return b[0].length - a[0].length; });
+
+      var WEEK = L ? { '일': 'So', '월': 'Mo', '화': 'Di', '수': 'Mi', '목': 'Do', '금': 'Fr', '토': 'Sa' }
+                   : { '일': 'Sun', '월': 'Mon', '화': 'Tue', '수': 'Wed', '목': 'Thu', '금': 'Fri', '토': 'Sat' };
+      function P(en, de) { return L ? de : en; }
+      function money(sign, n) { return (sign || '') + '₩' + n; }
+
+      // 변수가 섞인 문장 틀. [정규식, 만드는 함수]
+      var PAT = [
+        [/^내역 (\d+)\/(\d+)건 · 표시 합계 ([\d,]+)원$/, function (m) { return P(m[1] + ' of ' + m[2] + ' entries · shown total ₩' + m[3], m[1] + ' von ' + m[2] + ' Einträgen · Summe ₩' + m[3]); }],
+        [/^개인 결제 (\d+)건 · ([\d,]+)원 \(정산 제외\)$/, function (m) { return P('Personal: ' + m[1] + ' entries · ₩' + m[2] + ' (not split)', 'Privat: ' + m[1] + ' Einträge · ₩' + m[2] + ' (nicht geteilt)'); }],
+        [/^(\d+)개 \(기본 루틴·할 일\)$/, function (m) { return P(m[1] + ' (routines and to-dos)', m[1] + ' (Routinen und Aufgaben)'); }],
+        [/^내역 (\d+)건$/, function (m) { return P(m[1] + ' entries', m[1] + ' Einträge'); }],
+        [/^정산 전 · 보낼 금액 (\d+)건$/, function (m) { return P('Not settled · ' + m[1] + ' to pay', 'Offen · ' + m[1] + ' Zahlungen'); }],
+        [/^정산 중 · 남은 (\d+)건$/, function (m) { return P('Settling · ' + m[1] + ' left', 'Läuft · noch ' + m[1]); }],
+        [/^보낼 금액 (\d+)건$/, function (m) { return P(m[1] + ' to pay', m[1] + ' Zahlungen offen'); }],
+        [/^([A-Z]{3}) 환율을 가계부에서 입력해 주세요$/, function (m) {
+          return P('Enter the ' + m[1] + ' rate in the ledger', m[1] + '-Kurs im Haushaltsbuch eintragen');
+        }],
+        [/^환율 1 ([A-Z]{3}) = ([\d.,]+)원\(대략값\)$/, function (m) {
+          return P('Rate 1 ' + m[1] + ' = ₩' + m[2] + ' (approx.)', 'Kurs 1 ' + m[1] + ' = ₩' + m[2] + ' (ca.)');
+        }],
+        [/^([+-]?)([\d,]+(?:\.\d+)?)원$/, function (m) { return money(m[1], m[2]); }],
+        [/^(\d[\d,]*)건$/, function (m) { return m[1]; }],
+        [/^(\d+)명$/, function (m) { return m[1]; }],
+        [/^(\d+)개$/, function (m) { return m[1]; }],
+        [/^(\d+)일차$/, function (m) { return P('Day ', 'Tag ') + m[1]; }],
+        [/^(오전|오후) (\d{1,2}):(\d{2})$/, function (m) {
+          if (!L) return m[2] + ':' + m[3] + (m[1] === '오전' ? ' AM' : ' PM');
+          var h = Number(m[2]) % 12 + (m[1] === '오후' ? 12 : 0);
+          return String(h).padStart(2, '0') + ':' + m[3];
+        }],
+        [/^실시간 (.+?) 체감$/, function (m) { return P('Live ' + m[1] + ' feels like', 'Live ' + m[1] + ' gefühlt'); }],
+        [/^· (.+?)님의 여행$/, function (m) { return P('· ' + m[1] + '’s trip', '· Reise von ' + m[1]); }],
+        [/^(.+?)님의 (.+)$/, function (m) { return L ? (tr(m[2]) + ' von ' + m[1]) : (m[1] + '’s ' + tr(m[2])); }],
+        [/^환경설정 · (.+?)님$/, function (m) { return P('Settings · ', 'Einstellungen · ') + m[1]; }],
+        [/^(.+?)님, 어디로 떠나실 건가요\?$/, function (m) { return m[1] + P(', where are you off to?', ', wohin geht die Reise?'); }],
+        [/^(.+?)님,$/, function (m) { return m[1] + ','; }],
+        [/^(.+?)님$/, function (m) { return m[1]; }],
+        [/^(.+?)\(나\)$/, function (m) { return trPart(m[1], 1) + P(' (me)', ' (ich)'); }],
+        [/^오늘 (\d+)\/(\d+)$/, function (m) { return P('Today ', 'Heute ') + m[1] + '/' + m[2]; }],
+        [/^(\d{4}-\d{2}-\d{2}) \((\d+)\/(\d+)개\)$/, function (m) { return m[1] + ' (' + m[2] + '/' + m[3] + ')'; }],
+        [/^(\d+) \/ ([\d,]+)자$/, function (m) { return m[1] + ' / ' + m[2] + P(' chars', ' Zeichen'); }],
+        [/^(\d+)\/(\d+)개$/, function (m) { return m[1] + '/' + m[2]; }],
+        [/^(\d+) \/ (\d+) 챙김$/, function (m) { return m[1] + ' / ' + m[2] + P(' packed', ' eingepackt'); }],
+        [/^동행 (\d+)명$/, function (m) { return m[1] + P(m[1] === '1' ? ' companion' : ' companions', ' Begleiter'); }],
+        [/^n빵 (\d+)명 · (.+) 결제$/, function (m) { return P('Split ' + m[1] + ' · paid by ' + tr(m[2]), 'Geteilt ' + m[1] + ' · bezahlt von ' + tr(m[2])); }],
+        [/^결제: (.+)$/, function (m) { return P('Paid by: ', 'Bezahlt von: ') + tr(m[1]); }],
+        [/^(.+) → (.+)$/, function (m) { return tr(m[1]) + ' → ' + tr(m[2]); }],
+        [/^미완료 (\d+)건$/, function (m) { return m[1] + P(' open', ' offen'); }],
+        [/^오늘 일정 (\d+)건$/, function (m) { return m[1] + P(m[1] === '1' ? ' plan today' : ' plans today', ' Termine heute'); }],
+        [/^(\d+)건의 일정을 캘린더 파일로 저장했습니다$/, function (m) { return P(m[1] + ' plans saved as a calendar file', m[1] + ' Termine als Kalenderdatei gespeichert'); }],
+        [/^동행자 (\d+)명을 추가했습니다$/, function (m) { return P(m[1] + ' companion(s) added', m[1] + ' Begleiter hinzugefügt'); }],
+        [/^복사됨: (.+)$/, function (m) { return P('Copied: ', 'Kopiert: ') + m[1]; }],
+        [/^(.+) · 시계 앱에서 알람을 맞춰 주세요$/, function (m) { return m[1] + P(' · set the alarm in your Clock app', ' · stelle den Wecker in der Uhr-App'); }],
+        [/^여정 중 · Day (\d+)$/, function (m) { return P('On trip · Day ', 'Unterwegs · Tag ') + m[1]; }],
+        [/^Day (\d+) · (.+)$/, function (m) { return P('Day ', 'Tag ') + m[1] + ' · ' + tr(m[2]); }],
+        [/^Day (\d+) \((.+)\) · (.+)$/, function (m) { return P('Day ', 'Tag ') + m[1] + ' (' + m[2] + ') · ' + tr(m[3]); }],
+        [/^Day (\d+)$/, function (m) { return P('Day ', 'Tag ') + m[1]; }],
+        [/^워크스페이스: (.+) \(3개월 보관\)$/, function (m) { return P('Trip: ' + m[1] + ' (chat kept 3 months)', 'Reise: ' + m[1] + ' (Chat 3 Monate gespeichert)'); }],
+        [/^(.+) 주요 동선$/, function (m) { return m[1] + P(' highlights', ' Highlights'); }],
+        [/^(.+) 등록 확인$/, function (m) { return P('Add ' + tr(m[1]).toLowerCase() + '?', tr(m[1]) + ' eintragen?'); }],
+        [/^✅ (.+)$/, function (m) { return '✅ ' + tr(m[1]); }],
+        [/^(.+) 삭제$/, function (m) { return P('Remove ', 'Entfernen: ') + m[1]; }],
+        [/^닉네임을 "(.+)"\(으\)로 변경했습니다\.$/, function (m) { return P('Nickname changed to "' + m[1] + '".', 'Spitzname in „' + m[1] + '“ geändert.'); }],
+        [/^"(.+)"\(으\)로 바꾸면 (\d+)일간 다시 바꿀 수 없습니다\. \[변경 확정\]을 누르면 적용됩니다\.$/, function (m) {
+          return P('After changing to "' + m[1] + '" you cannot change it again for ' + m[2] + ' days. Tap [Confirm change] to apply.',
+                   'Nach der Änderung in „' + m[1] + '“ ist ' + m[2] + ' Tage lang keine weitere Änderung möglich. Mit [Änderung bestätigen] übernehmen.');
+        }],
+        [/^닉네임은 변경 후 (\d+)일간 유지됩니다\. (\S+)부터 다시 바꿀 수 있습니다 \((\d+)일 남음\)\.$/, function (m) {
+          return P('A nickname stays for ' + m[1] + ' days after a change. You can change it again from ' + m[2] + ' (' + m[3] + ' days left).',
+                   'Ein Spitzname bleibt nach einer Änderung ' + m[1] + ' Tage bestehen. Wieder änderbar ab ' + m[2] + ' (noch ' + m[3] + ' Tage).');
+        }],
+        [/^자동 생성은 하루 (\d+)회까지 가능합니다\. 닉네임을 바꾸면 (\d+)일간 다시 바꿀 수 없습니다\.$/, function (m) {
+          return P('You can generate up to ' + m[1] + ' times a day. After a change you cannot change it again for ' + m[2] + ' days.',
+                   'Bis zu ' + m[1] + '-mal pro Tag generieren. Nach einer Änderung ist ' + m[2] + ' Tage lang keine weitere möglich.');
+        }],
+        [/^오늘 자동 생성 (\d+)회를 모두 썼습니다\. 내일 다시 생성하거나 닉네임을 직접 입력해 주세요\.$/, function (m) {
+          return P('You have used all ' + m[1] + ' generations for today. Try again tomorrow or type a nickname.',
+                   'Alle ' + m[1] + ' Generierungen für heute sind verbraucht. Morgen erneut versuchen oder einen Spitznamen eingeben.');
+        }],
+        [/^닉네임 생성 \((\d+)\/(\d+)\)$/, function (m) { return P('Generate nickname (', 'Spitznamen generieren (') + m[1] + '/' + m[2] + ')'; }],
+        [/^닉네임은 최대 (\d+)자까지 가능합니다\.$/, function (m) { return P('Nicknames can be up to ' + m[1] + ' characters.', 'Spitznamen dürfen höchstens ' + m[1] + ' Zeichen haben.'); }],
+        [/^여행 기간은 Day (\d+)까지입니다\. 일차를 다시 적어 주세요\.$/, function (m) { return P('The trip only runs to Day ' + m[1] + '. Please give another day.', 'Die Reise geht nur bis Tag ' + m[1] + '. Bitte einen anderen Tag angeben.'); }],
+        [/^여행 통화\((.*)\)와 다른 통화입니다\. 원화 금액을 함께 적어 주세요\.$/, function (m) { return P('That is not the trip currency (' + m[1] + '). Please add the amount in KRW.', 'Das ist nicht die Reisewährung (' + m[1] + '). Bitte den Betrag in KRW angeben.'); }],
+        [/^(.+) 님이 결제자·대상으로 들어간 지출이 있습니다\. 동행자에서 빼면 해당 지출은 정산에서 다시 계산됩니다\. 뺄까요\?$/, function (m) {
+          return P(m[1] + ' is a payer or participant in some expenses. Removing them recalculates those expenses. Remove?',
+                   m[1] + ' ist bei einigen Ausgaben Zahler oder Beteiligter. Beim Entfernen werden diese neu berechnet. Entfernen?');
+        }],
+        [/^결제자가 동행자 목록에 없어 계산에서 빠진 지출 (\d+)건이 있습니다\. 해당 지출의 결제자를 다시 지정해 주세요\.$/, function (m) {
+          return P(m[1] + ' expense(s) are left out because the payer is no longer a companion. Please set the payer again.',
+                   m[1] + ' Ausgabe(n) fehlen, weil der Zahler kein Begleiter mehr ist. Bitte den Zahler neu festlegen.');
+        }],
+        [/^일정은 시간이 꼭 필요합니다\. 예\) 일정: 2일차 14:30 (.*)$/, function (m) { return P('A plan needs a time. e.g. plan: day 2 14:30 ' + m[1], 'Ein Termin braucht eine Uhrzeit, z. B. Termin: Tag 2 14:30 ' + m[1]); }],
+        [/^여행 날짜를 함께 적어 주세요\. 예\) 여행: (.*) 1\/10~1\/13$/, function (m) { return P('Add the trip dates. e.g. trip: ' + m[1] + ' 2027-01-10 2027-01-13', 'Bitte die Reisedaten angeben, z. B. Reise: ' + m[1] + ' 2027-01-10 2027-01-13'); }],
+        [/^실시간 날씨 API 업데이트 완료 \((.+)\)$/, function (m) { return P('Live weather updated (', 'Live-Wetter aktualisiert (') + m[1] + ')'; }],
+        [/^(구글맵|네이버지도) 미리보기 · 검색어: "(.*)" \(외부 앱\/페이지 열기 버튼으로 전체 화면 전환 가능\)$/, function (m) {
+          var who = m[1] === '구글맵' ? 'Google Maps' : P('Naver Map', 'Naver Karte');
+          return P(who + ' preview · search: "' + m[2] + '" (use the open button for full screen)', who + '-Vorschau · Suche: „' + m[2] + '“ (über „Öffnen“ im Vollbild)');
+        }],
+        [/^기본 (.+) \+ 세금 (.+)% \+ 팁 (.+)% = 총 (.+)$/, function (m) { return P('Base ' + m[1] + ' + tax ' + m[2] + '% + tip ' + m[3] + '% = total ' + m[4], 'Basis ' + m[1] + ' + Steuer ' + m[2] + ' % + Trinkgeld ' + m[3] + ' % = gesamt ' + m[4]); }],
+        [/^세금 (.+)% · 팁 (.+)%$/, function (m) { return P('Tax ' + m[1] + '% · tip ' + m[2] + '%', 'Steuer ' + m[1] + ' % · Trinkgeld ' + m[2] + ' %'); }],
+        [/^환율계산기 \((.+)\)$/, function (m) { return P('FX calculator (', 'Währungsrechner (') + m[1] + ')'; }],
+        [/^등록 완료 \((.+)\) · 기본: gemini-3\.8-flash → Flash-Lite 자동 전환$/, function (m) { return P('Saved (' + m[1] + ') · default: gemini-3.8-flash → Flash-Lite fallback', 'Gespeichert (' + m[1] + ') · Standard: gemini-3.8-flash → Flash-Lite als Ersatz'); }],
+        [/^Gemini API 호출 오류: ([\s\S]*)$/, function (m) { return P('Gemini API error: ', 'Gemini-API-Fehler: ') + tr(m[1]); }],
+        [/^대체 모델로 전환·재시도 중\.\.\. \((.+), (\d+)차\)$/, function (m) { return P('Retrying with a fallback model... (' + m[1] + ', try ' + m[2] + ')', 'Neuer Versuch mit Ersatzmodell... (' + m[1] + ', Versuch ' + m[2] + ')'); }],
+        [/^(.+) · 구글 맵 ↗$/, function (m) { return m[1] + ' · Google Maps ↗'; }],
+        [/^(.+) · 네이버 지도 ↗$/, function (m) { return m[1] + P(' · Naver Map ↗', ' · Naver Karte ↗'); }],
+        [/^(.+) · 구글 검색 ↗$/, function (m) { return m[1] + P(' · Google search ↗', ' · Google-Suche ↗'); }],
+        [/^토큰 저장됨 \((.+)\) · 자동동기화$/, function (m) { return P('Token saved (' + m[1] + ') · auto-sync', 'Token gespeichert (' + m[1] + ') · Autosync'); }],
+        [/^GitHub\((.+)\)에서 최신 데이터 동기화 완료$/, function (m) { return P('Synced the latest data from GitHub (' + m[1] + ')', 'Neueste Daten von GitHub (' + m[1] + ') synchronisiert'); }]
+      ];
+
+      // 다른 규칙으로 풀리지 않을 때만 쓰는 일반 틀(문구 + 숫자·단위)
+      var PAT_LATE = [
+        [/^(.+?) ([+-]?)([\d,]+(?:\.\d+)?)원$/, function (m) { return tr(m[1]) + ' ' + money(m[2], m[3]); }],
+        [/^(.+?) (\d[\d,]*)(건|명|개)$/, function (m) { return tr(m[1]) + ' ' + m[2]; }],
+        [/^([\d,.]+)원 \(([\d.]+)%\)$/, function (m) { return '₩' + m[1] + ' (' + m[2] + '%)'; }]
+      ];
+
+      var cache = {};
+      var SEP_LEVELS = [/(\n)/, /(\s·\s|\s\|\s)/, /(\s\/\s)/, /(:\s)/, /(,\s)/];
+      function core(s) {
+        if (Object.prototype.hasOwnProperty.call(EXACT, s)) return EXACT[s];
+        for (var i = 0; i < PAT.length; i++) {
+          var m = s.match(PAT[i][0]);
+          if (m) return PAT[i][1](m);
+        }
+        return null;
+      }
+      function tr(input) {
+        var s = String(input == null ? '' : input);
+        if (!HAN.test(s)) return s;
+        if (Object.prototype.hasOwnProperty.call(cache, s)) return cache[s];
+        var res = trPart(s.replace(/\((일|월|화|수|목|금|토)\)/g, function (_, d) { return '(' + WEEK[d] + ')'; }), 0);
+        if (s.length < 400) cache[s] = res;
+        return res;
+      }
+      function trExact(input) {
+        var s = String(input == null ? '' : input);
+        var b = s.trim();
+        if (b && Object.prototype.hasOwnProperty.call(EXACT, b)) return s.replace(b, EXACT[b]);
+        return s;
+      }
+      function joinPrefix(pre, rest, depth) {
+        var gap = /\s$/.test(pre) ? '' : ' ';
+        return pre + gap + trPart(rest.replace(/^\s+/, ''), depth + 1);
+      }
+      function solve(body, depth) {
+        var hit = core(body);
+        if (hit != null) return hit;
+        if (depth > 4) return body;
+        var i, k;
+        for (i = 0; i < PREFIX.length; i++) {
+          k = PREFIX[i][0];
+          if (body === k) return PREFIX[i][1].replace(/\s+$/, '');
+          if (body.length > k.length && body.lastIndexOf(k, 0) === 0) return joinPrefix(PREFIX[i][1], body.slice(k.length), depth);
+        }
+        for (i = 0; i < SUFFIX.length; i++) {
+          k = SUFFIX[i][0];
+          if (body.length > k.length && body.indexOf(k, body.length - k.length) >= 0) {
+            return trPart(body.slice(0, body.length - k.length), depth + 1) + SUFFIX[i][1];
+          }
+        }
+        for (i = 0; i < SEP_LEVELS.length; i++) {
+          var parts = body.split(SEP_LEVELS[i]);
+          if (parts.length > 1) {
+            return parts.map(function (p, idx) { return idx % 2 === 1 ? p : trPart(p, depth + 1); }).join('');
+          }
+        }
+        for (i = 0; i < PAT_LATE.length; i++) {
+          var m = body.match(PAT_LATE[i][0]);
+          if (m) return PAT_LATE[i][1](m);
+        }
+        // 괄호로 감싼 덧붙임: "라벨 (설명)"
+        var par = body.match(/^(.+?)\s?\((.+)\)$/);
+        if (par) {
+          var a = trPart(par[1], depth + 1), b = trPart(par[2], depth + 1);
+          if (a !== par[1] || b !== par[2]) return a + ' (' + b + ')';
+        }
+        return body;
+      }
+      function trPart(p, depth) {
+        if (!HAN.test(p)) return p;
+        var lead = p.match(/^\s*/)[0], tail = p.match(/\s*$/)[0];
+        var b = p.slice(lead.length, p.length - tail.length);
+        if (!b) return p;
+        return lead + solve(b, depth || 0) + tail;
+      }
+      api.t = tr;
+
+      /* ---- 화면 적용 ---- */
+      var ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+      var SKIP_SEL = '[data-i18n-skip], [contenteditable], .check-title, .bubble-user, #logDetailBodyHtml, #logDetailTitle, #logEditor, script, style, textarea';
+      var textState = new WeakMap();
+      function skipped(el) {
+        try { return !!(el && el.closest && el.closest(SKIP_SEL)); } catch (e) { return false; }
+      }
+      function hardSkipped(el) {
+        try { return !!(el && el.closest && el.closest('[data-i18n-skip], [contenteditable], #logDetailBodyHtml, #logEditor, script, style, textarea')); } catch (e) { return false; }
+      }
+      function doText(node) {
+        var v = node.nodeValue;
+        if (!v || !HAN.test(v)) return;
+        var st = textState.get(node);
+        if (st && st.out === v) return;
+        var out = skipped(node.parentNode) ? (hardSkipped(node.parentNode) ? v : trExact(v)) : tr(v);
+        if (out !== v) {
+          textState.set(node, { src: v, out: out });
+          node.nodeValue = out;
+        }
+      }
+      function doAttrs(el) {
+        if (!el.getAttribute) return;
+        for (var i = 0; i < ATTRS.length; i++) {
+          var a = ATTRS[i];
+          var v = el.getAttribute(a);
+          if (!v || !HAN.test(v)) continue;
+          if (el.hasAttribute('data-i18n-skip')) continue;
+          var out = tr(v);
+          if (out !== v) el.setAttribute(a, out);
+        }
+      }
+      function walk(root) {
+        if (!root) return;
+        if (root.nodeType === 3) { doText(root); return; }
+        if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+        if (root.nodeType === 1) {
+          var tag = root.tagName;
+          if (tag === 'SCRIPT' || tag === 'STYLE') return;
+          doAttrs(root);
+        }
+        var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, null);
+        var n;
+        while ((n = tw.nextNode())) {
+          if (n.nodeType === 3) doText(n);
+          else doAttrs(n);
+        }
+      }
+      api.apply = walk;
+      function start() {
+        try { if (HAN.test(document.title)) document.title = tr(document.title); } catch (e) {}
+        walk(document.body || document.documentElement);
+        var mo = new MutationObserver(function (list) {
+          for (var i = 0; i < list.length; i++) {
+            var m = list[i];
+            if (m.type === 'characterData') doText(m.target);
+            else if (m.type === 'attributes') doAttrs(m.target);
+            else {
+              for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
+            }
+          }
+        });
+        mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+      }
+      ['alert', 'confirm', 'prompt'].forEach(function (fn) {
+        var orig = window[fn];
+        if (typeof orig !== 'function') return;
+        window[fn] = function (msg) {
+          var args = Array.prototype.slice.call(arguments);
+          if (typeof msg === 'string') args[0] = tr(msg);
+          return orig.apply(window, args);
+        };
+      });
+      if (document.body) start();
+      else document.addEventListener('DOMContentLoaded', start);
+    })();
+
+  </script>
   <script>
     /* =====================================================================
      * 가슈 닉네임 생성·검증 모듈 (규칙 기반 조합 엔진)
@@ -644,7 +992,7 @@
       }
 
       /* ---- 변경 정책 --------------------------------------------------
-       * - 자동 생성은 5회까지
+       * - 자동 생성은 하루 5회까지 (기기 날짜가 바뀌면 다시 5회)
        *     가입 화면: 기기 기준으로 세고, 가입이 끝나면 초기화
        *     닉네임 변경: 계정 기준으로 세고, 변경을 저장하면 초기화
        * - 가입 직후 첫 변경은 바로 가능
@@ -686,15 +1034,21 @@
           remainDays: locked ? Math.ceil((until - now) / 86400000) : 0
         };
       }
+      // 자동 생성 횟수는 날짜별로 센다. 저장된 날짜가 오늘이 아니면 0회로 본다.
+      function genDayKey() { return formatYmd(Date.now()); }
+      function genUsedToday(rec) {
+        return (rec && rec.genDate === genDayKey()) ? (Number(rec.genUsed || 0) || 0) : 0;
+      }
       function genRemaining(nick) {
-        return Math.max(0, GEN_LIMIT - Number(policyOf(nick).genUsed || 0));
+        return Math.max(0, GEN_LIMIT - genUsedToday(policyOf(nick)));
       }
       function consumeGen(nick) {
         var key = normalizeText(nick);
         if (!key) return 0;
         var all = readPolicy();
         var rec = all[key] && typeof all[key] === 'object' ? all[key] : {};
-        rec.genUsed = Math.min(GEN_LIMIT, Number(rec.genUsed || 0) + 1);
+        rec.genUsed = Math.min(GEN_LIMIT, genUsedToday(rec) + 1);
+        rec.genDate = genDayKey();
         all[key] = rec;
         writePolicy(all);
         return Math.max(0, GEN_LIMIT - rec.genUsed);
@@ -707,16 +1061,20 @@
         all[normalizeText(newNick)] = { changedAt: Date.now(), genUsed: 0 };
         writePolicy(all);
       }
+      // 가입 화면의 사용 횟수: { d: 날짜, n: 횟수 }. 예전 형식(숫자만)이나 다른 날짜는 0회로 본다.
+      function readSignupGenUsed() {
+        try {
+          var rec = JSON.parse(localStorage.getItem(SIGNUP_GEN_KEY) || 'null');
+          if (rec && typeof rec === 'object' && rec.d === genDayKey()) return Number(rec.n || 0) || 0;
+        } catch (e) {}
+        return 0;
+      }
       function signupGenRemaining() {
-        var used = 0;
-        try { used = Number(localStorage.getItem(SIGNUP_GEN_KEY) || 0) || 0; } catch (e) {}
-        return Math.max(0, GEN_LIMIT - used);
+        return Math.max(0, GEN_LIMIT - readSignupGenUsed());
       }
       function consumeSignupGen() {
-        var used = 0;
-        try { used = Number(localStorage.getItem(SIGNUP_GEN_KEY) || 0) || 0; } catch (e) {}
-        used = Math.min(GEN_LIMIT, used + 1);
-        try { localStorage.setItem(SIGNUP_GEN_KEY, String(used)); } catch (e) {}
+        var used = Math.min(GEN_LIMIT, readSignupGenUsed() + 1);
+        try { localStorage.setItem(SIGNUP_GEN_KEY, JSON.stringify({ d: genDayKey(), n: used })); } catch (e) {}
         return Math.max(0, GEN_LIMIT - used);
       }
       function resetSignupGen() {
@@ -995,6 +1353,38 @@
       localStorage.removeItem(STORAGE_KEYS.SESSION);
     }
 
+    /* ---- 이 브라우저의 OTP 등록 이력 ------------------------------------
+     * OTP 인증에 한 번이라도 성공한 닉네임은 Google OTP 앱에 계정이 이미 들어 있다.
+     * 그런 브라우저에서는 "Google OTP 앱 열기"가 계정 추가 창(otpauth)을 다시 띄우지 않는다.
+     * 이번 패치 이전에 로그인한 브라우저는 trip.html 진입 때 남긴 값으로 판단한다.
+     * ------------------------------------------------------------------ */
+    const OTP_LINKED_KEY = "gashu_otp_linked_v1";
+    function readOtpLinked() {
+      try { return JSON.parse(localStorage.getItem(OTP_LINKED_KEY) || "{}") || {}; } catch (_) { return {}; }
+    }
+    function markOtpLinked(nickname) {
+      const nick = String(nickname || "").trim();
+      if (!nick) return;
+      try {
+        const all = readOtpLinked();
+        all[nick] = Date.now();
+        localStorage.setItem(OTP_LINKED_KEY, JSON.stringify(all));
+      } catch (_) {}
+    }
+    function isOtpLinkedBrowser(nickname) {
+      const nick = String(nickname || "").trim();
+      if (!nick) return false;
+      if (readOtpLinked()[nick]) return true;
+      try {
+        if ((localStorage.getItem("gashu_device_nickname_v98") || "").trim() === nick) return true;
+      } catch (_) {}
+      try {
+        const legacy = JSON.parse(localStorage.getItem("gashu_auth_session_v98") || "null");
+        if (legacy && String(legacy.nickname || "").trim() === nick && Number(legacy.loginVerifiedUntil || 0) > 0) return true;
+      } catch (_) {}
+      return false;
+    }
+
     /**
      * 4. 화면 전환 및 이벤트 처리
      */
@@ -1004,12 +1394,42 @@
       stepAuthForm.classList.add("hidden");
       stepNicknameForm.classList.remove("hidden");
 
-      const recent = localStorage.getItem(STORAGE_KEYS.RECENT_NICK);
-      if (recent) {
-        nicknameInput.value = recent;
+      // 이 브라우저에 최근 로그인한 계정이 있으면 처음부터 그 닉네임과 배지를 채운 로그인 상태로 연다.
+      // 이력이 없으면 빈 입력칸 + [닉네임 생성] 글자 버튼만 보인다.
+      // (2단계에서 [변경]으로 돌아온 경우에는 입력해 둔 닉네임과 화면 상태를 그대로 둔다)
+      if (!firstScreenInited) {
+        firstScreenInited = true;
+        const recent0 = getRecentRegisteredNick();
+        if (recent0 && !String(nicknameInput.value || "").trim()) {
+          nicknameInput.value = recent0;
+          recentShown = true;
+          renderNickCheck(recent0);
+        }
       }
+      setSignupMode(signupMode);
       syncRecentBadge();
       nicknameInput.focus();
+    }
+
+    // 첫 화면 상태: 가입 안내(닉네임 생성) 펼침 여부, 최근 계정 표시 여부
+    let signupMode = false;
+    let recentShown = false;
+    let firstScreenInited = false;
+    function getRecentRegisteredNick() {
+      let recent = "";
+      try { recent = localStorage.getItem(STORAGE_KEYS.RECENT_NICK) || ""; } catch (_) {}
+      if (!recent) return "";
+      try { return getRegisteredUsers()[recent] ? recent : ""; } catch (_) { return ""; }
+    }
+    function setSignupMode(on) {
+      signupMode = !!on;
+      const box = document.getElementById("signupBox");
+      const showBtn = document.getElementById("btnShowSignup");
+      const backBtn = document.getElementById("btnBackToLogin");
+      if (box) box.classList.toggle("hidden", !signupMode);
+      if (showBtn) showBtn.classList.toggle("hidden", signupMode);
+      // 가입 안내가 펼쳐져 있을 때만 보인다(로그인 화면으로 되돌아가는 용도)
+      if (backBtn) backBtn.classList.toggle("hidden", !signupMode);
     }
 
     // "최근 로그인한 계정" 배지는 입력값이 최근 로그인한 등록 계정과 정확히 같을 때만 보인다.
@@ -1021,7 +1441,7 @@
       const cur = String(nicknameInput.value || "").trim();
       let registered = false;
       try { registered = !!getRegisteredUsers()[cur]; } catch (_) {}
-      const show = !!recent && cur === recent && registered;
+      const show = recentShown && !!recent && cur === recent && registered;
       recentBadge.classList.toggle("hidden", !show);
     }
 
@@ -1117,7 +1537,7 @@
 
     // 생성 버튼: 후보 5개를 만들어 칩으로 보여주고, 고르면 입력 필드에 채운다.
     // 채운 뒤에도 입력 필드에서 타이핑으로 수정·삭제할 수 있다.
-    // 자동 생성은 5회까지. 남은 횟수를 버튼에 보여주고 0이 되면 직접 입력만 받는다.
+    // 자동 생성은 하루 5회까지. 남은 횟수를 버튼에 보여주고 0이 되면 직접 입력만 받는다.
     function syncNickGenButton() {
       if (!btnGenNickname) return;
       const remain = GASHU_NICK.signupGenRemaining();
@@ -1132,7 +1552,7 @@
       if (GASHU_NICK.signupGenRemaining() <= 0) {
         syncNickGenButton();
         if (nickCheckMsgEl) {
-          nickCheckMsgEl.textContent = "자동 생성은 " + GASHU_NICK.GEN_LIMIT + "회까지 가능합니다. 닉네임을 직접 입력해 주세요.";
+          nickCheckMsgEl.textContent = "오늘 자동 생성 " + GASHU_NICK.GEN_LIMIT + "회를 모두 썼습니다. 내일 다시 생성하거나 닉네임을 직접 입력해 주세요.";
           nickCheckMsgEl.className = "nick-check-msg is-bad";
         }
         return;
@@ -1171,10 +1591,35 @@
     }
 
     if (btnGenNickname) btnGenNickname.addEventListener("click", renderNickSuggestions);
+    const btnShowSignup = document.getElementById("btnShowSignup");
+    const btnBackToLogin = document.getElementById("btnBackToLogin");
+    if (btnShowSignup) btnShowSignup.addEventListener("click", function () {
+      // 가입 안내 펼치기: 최근 계정 표시는 접고 입력칸을 비운다
+      recentShown = false;
+      nicknameInput.value = "";
+      renderNickCheck("");
+      if (step1Error) step1Error.textContent = "";
+      setSignupMode(true);
+      syncRecentBadge();
+      syncNickGenButton();
+    });
+    if (btnBackToLogin) btnBackToLogin.addEventListener("click", function () {
+      // 원래 로그인 화면으로: 최근 로그인한 계정이 있으면 닉네임과 배지를 되살린다
+      const recent = getRecentRegisteredNick();
+      recentShown = !!recent;
+      nicknameInput.value = recent;
+      if (nickSuggestBox) { nickSuggestBox.innerHTML = ""; nickSuggestBox.classList.add("hidden"); }
+      if (step1Error) step1Error.textContent = "";
+      setSignupMode(false);
+      renderNickCheck(nicknameInput.value);
+      syncRecentBadge();
+      nicknameInput.focus();
+    });
     syncNickGenButton();
     nicknameInput.addEventListener("input", function () {
       renderNickCheck(nicknameInput.value);
       syncRecentBadge();
+      setSignupMode(signupMode);
       if (step1Error) step1Error.textContent = "";
     });
 
@@ -1259,11 +1704,13 @@
           secret
         });
         clearPendingSecret(nickname);
+        try { localStorage.setItem("gashu_welcome_pending_v1", nickname); } catch (_) {}
         // 가입이 끝났으므로 다음 가입자를 위해 자동 생성 횟수를 초기화한다.
         // 가입 직후에는 변경 이력이 없으므로 닉네임을 바로 한 번 바꿀 수 있다.
         GASHU_NICK.resetSignupGen();
       }
 
+      markOtpLinked(nickname);
       const session = saveSession(nickname);
       enterHub(session);
     });
@@ -1356,6 +1803,39 @@
         const iosStoreUrl = "https://apps.apple.com/kr/app/google-authenticator/id388497605";
         const androidStoreUrl = "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2";
 
+        // 이미 OTP 등록을 마친 브라우저: 계정 추가 창(otpauth)을 부르지 않고 앱만 연다.
+        const hintEl = document.getElementById("otpOpenHint");
+        function showOtpHint(text) {
+          if (!hintEl) return;
+          hintEl.textContent = text || "";
+          hintEl.classList.toggle("hidden", !text);
+        }
+        if (isOtpLinkedBrowser(nick)) {
+          if (isAndroid) {
+            // 앱 실행 화면을 직접 요청하고, 브라우저가 열지 못하면 Play 스토어의 앱 페이지(열기 버튼)로 간다.
+            window.location.href =
+              "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;" +
+              "package=com.google.android.apps.authenticator2;S.browser_fallback_url=" +
+              encodeURIComponent(androidStoreUrl) + ";end";
+            return;
+          }
+          if (isIos) {
+            let leftPageKnown = false;
+            const onVisKnown = () => { if (document.hidden) leftPageKnown = true; };
+            document.addEventListener("visibilitychange", onVisKnown);
+            window.addEventListener("pagehide", () => { leftPageKnown = true; }, { once: true });
+            window.location.href = "googleauthenticator://";
+            setTimeout(() => {
+              document.removeEventListener("visibilitychange", onVisKnown);
+              if (!leftPageKnown) showOtpHint("앱이 열리지 않으면 Google OTP 앱을 직접 실행해 주세요.");
+            }, 1400);
+            return;
+          }
+          showOtpHint("이미 등록된 브라우저입니다. 휴대폰의 Google OTP 앱에서 6자리 코드를 확인해 주세요.");
+          return;
+        }
+        showOtpHint("");
+
         if (isAndroid) {
           const androidIntent =
             "intent://totp/" + accountName +
@@ -1390,6 +1870,24 @@
       }
 
       linkEl.addEventListener("click", launchGoogleOtpByOs);
+    })();
+
+    // 언어 선택: 고르면 저장하고 화면을 다시 불러온다
+    (function setupLangSwitch() {
+      var box = document.getElementById("langSwitch");
+      if (!box || !window.GASHU_I18N) return;
+      box.querySelectorAll("a[data-lang]").forEach(function (a) {
+        if (a.getAttribute("data-lang") === window.GASHU_I18N.lang) {
+          a.style.color = "#111111";
+          a.style.fontWeight = "700";
+          a.style.textDecoration = "underline";
+        }
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          window.GASHU_I18N.set(a.getAttribute("data-lang"));
+          window.location.reload();
+        });
+      });
     })();
 
     // 페이지 로드 / 새로고침 시 유효 세션 우선 복원
