@@ -1799,7 +1799,12 @@
       <div class="card">
         <div class="card-head">
           <div class="card-title"><span>일정 & 지도</span></div>
-          <span id="mapRuleTag" class="pill pill-lime"></span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn btn-outline btn-sm" id="btnExportItineraryIcs" title="일정을 캘린더 앱에 추가합니다">
+              <span class="material-symbols-outlined">calendar_add_on</span><span>캘린더에 추가</span>
+            </button>
+            <span id="mapRuleTag" class="pill pill-lime"></span>
+          </div>
         </div>
 
         <div class="subtab-bar">
@@ -2032,8 +2037,20 @@
         </summary>
         <div style="margin-top:10px; padding-top:8px; border-top:1px dashed color-mix(in srgb, var(--c-forest) 16%, transparent);">
           <div id="settingsProfileDetail" style="font-size:11px; color:var(--text-muted); margin-bottom:8px;"></div>
+
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:10px;">
+            <div style="font-size:12px; font-weight:800; margin-bottom:6px;">닉네임 수정</div>
+            <div style="display:flex; gap:6px; margin-bottom:6px;">
+              <input id="myNickInput" class="input" type="text" maxlength="20" placeholder="닉네임 (최대 20자)" style="flex:1; min-width:0;" />
+              <button type="button" class="btn btn-outline btn-sm" id="btnMyNickGen" style="flex:0 0 auto;"><span>생성</span></button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnMyNickSave" style="flex:0 0 auto;"><span>저장</span></button>
+            </div>
+            <div id="myNickSuggest" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;"></div>
+            <div id="myNickMsg" style="font-size:11px; font-weight:700; min-height:15px;"></div>
+          </div>
+
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-outline btn-sm" id="btnResetOpeningOtpSession"><span>OTP 24시간 세션 초기화</span></button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnResetOpeningOtpSession"><span>OTP 세션 초기화</span></button>
             <button type="button" class="btn btn-outline btn-sm" id="btnReopenOpeningGate"><span>오프닝 잠금 화면 보기</span></button>
           </div>
         </div>
@@ -2481,6 +2498,251 @@
   </div>
 
   <script>
+    /* =====================================================================
+     * 가슈 닉네임 생성·검증 모듈 (규칙 기반 조합 엔진)
+     * - 단어 풀 4종(부사/형용사/수식어/명사)을 관형어 순서로 조합
+     * - 금칙어는 단어 풀 단계와 최종 조합 단계 양쪽에서 검사
+     * - 중복 검사는 로컬 레지스트리 + 원격 훅(GASHU_NICK.remoteTaken) 2단계
+     * ===================================================================== */
+    window.GASHU_NICK = (function () {
+      var BANNED_WORDS = [
+        '시발','씨발','ㅆㅂ','ㅅㅂ','병신','ㅂㅅ','지랄','ㅈㄹ','미친놈','미친년',
+        '개새끼','개객기','새끼','ㅅㄲ','닥쳐','꺼져','호로','쌍놈','잡놈',
+        '또라이','돌아이','정신병자','찌질이','쓰레기',
+        '섹스','야동','포르노','자위','오나니','보지','자지','성기','음란','변태',
+        '강간','성폭행','창녀','걸레','매춘','조건만남','떡치','따먹',
+        '노출증','19금','성인물','페티시','수간',
+        '정신지체','틀딱','한남','한녀','김치녀','된장녀','맘충',
+        '급식충','흑형','깜둥이','짱개','쪽바리','섬숭이','홍어',
+        '일베','메갈','워마드','화냥년','꼴페미'
+      ];
+
+      var POOL = {
+        adverbs: [
+          '노래하는','달리기를잘하는','춤을추는','살금살금','씩씩하게','폴짝폴짝',
+          '뒤뚱뒤뚱','소곤소곤','호기심가득','신나게','느긋하게','우당탕탕',
+          '사뿐사뿐','꾸벅꾸벅','방긋방긋','어슬렁어슬렁','휘파람부는','점프하는',
+          '구르는','빙글빙글','조용히','몰래','당당하게','헤엄치는','날아가는',
+          '낮잠자는','늦잠자는','간식찾는','산책하는','하품하는','꿈꾸는',
+          '바람을가르는','별빛을삼킨','안개를걷는','달빛을머금은','파도를타는','숲길을거니는'
+        ],
+        adjectives: [
+          '귀여운','엉뚱한','발랄한','포동포동한','말랑말랑한','보들보들한',
+          '반짝이는','수줍은','용감한','게으른','복슬복슬한','통통한',
+          '명랑한','새침한','따뜻한','시원한','재치있는','든든한',
+          '신비로운','고요한','은은한','단단한','부드러운','화려한',
+          '꼬질꼬질한','뽀송뽀송한','느릿느릿한','빛나는','행복한','평화로운'
+        ],
+        modifiers: {
+          nebok: [
+            '빨간내복','분홍양말','노란고무장화','파란줄무늬잠옷','초록수면바지',
+            '보라색목도리','주황우비','하얀털모자','회색후드티','민트장갑',
+            '땡땡이앞치마','별무늬덧신','꽃무늬보자기','따끈한군고구마','달콤한붕어빵',
+            '바삭한감자칩','말랑한인절미','고소한팝콘','시원한식혜','작은조개껍질'
+          ],
+          indian: [
+            '구름위의','새벽안개속','은빛강가의','황금들판의','달빛아래',
+            '붉은노을의','푸른초원의','설산너머','비밀숲속의','이슬맺힌',
+            '천둥소리의','바람부는언덕의','별똥별아래','호숫가안개의','가을단풍의',
+            '봄꽃향기의','겨울눈꽃의','태양을향한','물안개속의','오래된참나무의'
+          ]
+        },
+        nouns: {
+          nebok: [
+            '강아지','양말','고양이','토끼','햄스터','오리','펭귄','곰돌이',
+            '다람쥐','너구리','고슴도치','병아리','물개','알파카','코알라',
+            '판다','두더지','카피바라','식빵','만두'
+          ],
+          indian: [
+            '여우','수달','늑대','사슴','부엉이','독수리','호랑이','표범',
+            '사자','돌고래','고래','하늘소','나비','매사냥꾼','바람결',
+            '달그림자','솔개','학','순록','산양'
+          ]
+        }
+      };
+
+      function normalizeText(str) {
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[\s\u200B-\u200D\uFEFF\-_.,!?~`@#$%^&*()+=|\\/<>[\]{}:;"']/g, '');
+      }
+
+      function checkProfanity(text) {
+        var n = normalizeText(text);
+        if (!n) return { blocked: false, matched: null };
+        for (var i = 0; i < BANNED_WORDS.length; i++) {
+          var w = normalizeText(BANNED_WORDS[i]);
+          if (w && n.indexOf(w) >= 0) return { blocked: true, matched: BANNED_WORDS[i] };
+        }
+        return { blocked: false, matched: null };
+      }
+
+      function safeWords(list) {
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+          var w = String(list[i] || '').trim();
+          if (w && !checkProfanity(w).blocked && out.indexOf(w) < 0) out.push(w);
+        }
+        return out;
+      }
+
+      function pool(category, mode) {
+        if (category === 'adverbs') return safeWords(POOL.adverbs);
+        if (category === 'adjectives') return safeWords(POOL.adjectives);
+        var box = POOL[category];
+        if (!box) return [];
+        if (mode === 'nebok') return safeWords(box.nebok);
+        if (mode === 'indian') return safeWords(box.indian);
+        return safeWords(box.nebok.concat(box.indian));
+      }
+
+      function pick(arr) {
+        if (!arr || !arr.length) return '';
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function join(parts, spaced) {
+        var c = parts.map(function (p) { return String(p || '').trim(); }).filter(Boolean);
+        return spaced ? c.join(' ') : c.join('');
+      }
+
+      // 모드: 'nebok'(내복·양말) | 'indian'(인디언 감성) | 'all'(혼합)
+      function buildOne(mode, spaced) {
+        var eff = mode;
+        if (mode === 'all' || !mode) eff = Math.random() < 0.5 ? 'nebok' : 'indian';
+        var adv = pool('adverbs', eff);
+        var adj = pool('adjectives', eff);
+        var mod = pool('modifiers', eff);
+        var nou = pool('nouns', eff);
+        if (!nou.length) return { name: '행복한구름여우', style: '기본' };
+
+        var roll = Math.random();
+        var parts;
+        if (eff === 'nebok') {
+          parts = (roll < 0.65)
+            ? [pick(adv), pick(mod), pick(nou)]
+            : [pick(adj), pick(mod), pick(nou)];
+          return { name: join(parts, spaced), style: '내복·양말' };
+        }
+        if (roll < 0.5) parts = [pick(adv), pick(mod), pick(nou)];
+        else if (roll < 0.85) parts = [pick(mod), pick(adj), pick(nou)];
+        else parts = [pick(adv), pick(adj), pick(nou)];
+        return { name: join(parts, spaced), style: '인디언 감성' };
+      }
+
+      var MAX_LEN = 20;
+
+      // 길이 제한을 지키는 닉네임이 나올 때까지 제한 횟수만큼 재시도
+      function generate(opts) {
+        var o = opts || {};
+        var maxLen = Number(o.maxLength || MAX_LEN);
+        for (var i = 0; i < 40; i++) {
+          var r = buildOne(o.mode, !!o.spaced);
+          if (!r.name) continue;
+          if (r.name.length > maxLen) continue;
+          if (checkProfanity(r.name).blocked) continue;
+          if (o.exclude && o.exclude.indexOf(r.name) >= 0) continue;
+          return r;
+        }
+        // 제한을 만족하는 조합을 못 찾으면 짧은 패턴으로 축약
+        var short = join([pick(pool('adjectives')), pick(pool('nouns', o.mode))], !!o.spaced);
+        return { name: short.slice(0, maxLen), style: '짧은 조합' };
+      }
+
+      /* ---- 중복 검사 ----------------------------------------------------
+       * 로컬: 이 기기에 등록된 계정 목록과 워크스페이스 상태 키
+       * 원격: GASHU_NICK.remoteTaken 을 교체하면 공유 저장소 조회로 확장됨
+       *      (현재는 공유 저장소가 없어 항상 false 를 돌려줌)
+       * ------------------------------------------------------------------ */
+      function localTakenSet() {
+        var set = {};
+        function add(n) {
+          var k = normalizeText(n);
+          if (k) set[k] = true;
+        }
+        try {
+          var users = JSON.parse(localStorage.getItem('gashu_registered_users_v1') || '{}');
+          Object.keys(users).forEach(add);
+        } catch (e) {}
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (key && key.indexOf('gashu_simple_v98::') === 0) {
+              add(decodeURIComponent(key.slice('gashu_simple_v98::'.length)));
+            }
+          }
+        } catch (e) {}
+        return set;
+      }
+
+      // 교체 지점: 공유 저장소가 생기면 여기서 조회하도록 바꾼다.
+      function remoteTaken(/* nick */) {
+        return Promise.resolve(false);
+      }
+
+      var RESERVED = ['관리자','운영자','admin','administrator','gashu','가슈','master','root','system','운영팀','고객센터'];
+
+      // 형식·금칙어·예약어·중복을 한 번에 검사한다.
+      // 반환: { ok, code, msg }
+      function validate(nick, opts) {
+        var o = opts || {};
+        var raw = String(nick == null ? '' : nick);
+        var trimmed = raw.trim();
+
+        if (!trimmed) return { ok: false, code: 'empty', msg: '닉네임을 입력해 주세요.' };
+        if (/^\s/.test(raw)) return { ok: false, code: 'lead_space', msg: '첫 글자는 띄어쓰기를 쓸 수 없습니다.' };
+        // 기존 계정 '슭'이 1자이므로 최소 길이는 1자로 둔다(기존 index.html 규칙과 동일).
+        if (trimmed.length < 1) return { ok: false, code: 'too_short', msg: '닉네임을 입력해 주세요.' };
+        if (trimmed.length > MAX_LEN) return { ok: false, code: 'too_long', msg: '닉네임은 최대 ' + MAX_LEN + '자까지 가능합니다.' };
+        if (!/^[가-힣a-zA-Z0-9 ]+$/.test(trimmed)) {
+          return { ok: false, code: 'charset', msg: '한글·영문·숫자·띄어쓰기만 쓸 수 있습니다.' };
+        }
+        if (/^[0-9]+$/.test(trimmed)) return { ok: false, code: 'digits_only', msg: '숫자만으로는 만들 수 없습니다.' };
+
+        var prof = checkProfanity(trimmed);
+        if (prof.blocked) return { ok: false, code: 'banned', msg: '사용할 수 없는 표현이 들어 있습니다.' };
+
+        var nk = normalizeText(trimmed);
+        for (var i = 0; i < RESERVED.length; i++) {
+          if (nk === normalizeText(RESERVED[i])) {
+            return { ok: false, code: 'reserved', msg: '운영 예약어는 사용할 수 없습니다.' };
+          }
+        }
+
+        // 본인이 이미 쓰고 있는 닉네임은 중복으로 보지 않는다(마이페이지 재저장 대비)
+        var mine = normalizeText(o.currentNickname || '');
+        if (!(mine && nk === mine)) {
+          var taken = localTakenSet();
+          if (taken[nk]) return { ok: false, code: 'duplicate', msg: '이미 사용 중인 닉네임입니다.' };
+        }
+        return { ok: true, code: 'ok', msg: '사용할 수 있는 닉네임입니다.', value: trimmed };
+      }
+
+      // 원격 검사까지 포함한 비동기 검증
+      function validateAsync(nick, opts) {
+        var r = validate(nick, opts);
+        if (!r.ok) return Promise.resolve(r);
+        return api.remoteTaken(r.value).then(function (dup) {
+          if (dup) return { ok: false, code: 'duplicate_remote', msg: '다른 기기에서 이미 사용 중인 닉네임입니다.' };
+          return r;
+        }).catch(function () { return r; });
+      }
+
+      var api = {
+        POOL: POOL,
+        BANNED_WORDS: BANNED_WORDS,
+        normalizeText: normalizeText,
+        checkProfanity: checkProfanity,
+        generate: generate,
+        validate: validate,
+        validateAsync: validateAsync,
+        localTakenSet: localTakenSet,
+        remoteTaken: remoteTaken,
+        MAX_LEN: MAX_LEN
+      };
+      return api;
+    })();
+
     (function setupTripPageGuardAndAccountStorage() {
   const SESSION_KEY = "gashu_auth_session_v1";
   const LOGIN_URL = "./index.html";
@@ -2679,8 +2941,30 @@
           return u8;
         }
 
+        // 보안: 직렬화 경로 공통 차단막.
+        // GASHU_ENC_V1 은 고정 솔트 XOR 이라 복호화가 누구에게나 가능하므로,
+        // 자격증명은 어떤 경로로도 직렬화되지 않게 여기서 한 번 더 제거한다.
+        window.stripSecretsFromState = function (obj) {
+          if (!obj || typeof obj !== 'object') return obj;
+          try {
+            delete obj.geminiApiKey;
+            delete obj.geminiKey;
+            if (obj.syncedGhConfig && typeof obj.syncedGhConfig === 'object') {
+              delete obj.syncedGhConfig.token;
+            }
+            // otpSecret·otpUri 는 로드 시 상수에서 다시 채워지므로 제거해도 동작에 영향 없음.
+            // pwHash 는 로컬 로그인 검증에 쓰이므로 남겨 둔다.
+            if (obj.userProfile && typeof obj.userProfile === 'object') {
+              delete obj.userProfile.otpSecret;
+              delete obj.userProfile.otpUri;
+            }
+          } catch (e) {}
+          return obj;
+        };
+
         window.encryptStatePayload = function (obj) {
-          var jsonStr = JSON.stringify(obj || {});
+          var safe = window.stripSecretsFromState(JSON.parse(JSON.stringify(obj || {})));
+          var jsonStr = JSON.stringify(safe);
           var rawBytes = new TextEncoder().encode(jsonStr);
           var obf = xorCipherBytes(rawBytes, APP_SALT);
           return ENC_PREFIX + bytesToBase64(obf);
@@ -5166,10 +5450,312 @@
 
       window.renderBotHistoryForCurrentContext = renderBotHistoryForCurrentContext;
 
+      // 토큰 절약: 같은 질문·같은 맥락의 응답을 재사용한다.
+      var GASHU_AI_CACHE_KEY = 'gashu_ai_cache_v1';
+      var GASHU_AI_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+      var GASHU_AI_CACHE_MAX = 60;
+      function gashuAiCacheKey(ctxKey, q) {
+        var s = String(ctxKey || '') + '||' + String(q || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        var h = 5381;
+        for (var i = 0; i < s.length; i++) { h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; }
+        return 'h' + h.toString(36) + '_' + s.length;
+      }
+      function gashuAiCacheRead(ctxKey, q) {
+        try {
+          var all = JSON.parse(localStorage.getItem(GASHU_AI_CACHE_KEY) || '{}');
+          var hit = all[gashuAiCacheKey(ctxKey, q)];
+          if (!hit) return null;
+          if (Date.now() - Number(hit.at || 0) > GASHU_AI_CACHE_TTL_MS) return null;
+          return String(hit.text || '') || null;
+        } catch (e) { return null; }
+      }
+      function gashuAiCacheWrite(ctxKey, q, text) {
+        if (!text) return;
+        try {
+          var all = JSON.parse(localStorage.getItem(GASHU_AI_CACHE_KEY) || '{}');
+          all[gashuAiCacheKey(ctxKey, q)] = { at: Date.now(), text: String(text) };
+          var keys = Object.keys(all);
+          if (keys.length > GASHU_AI_CACHE_MAX) {
+            keys.sort(function (a, b) { return Number(all[a].at || 0) - Number(all[b].at || 0); });
+            for (var i = 0; i < keys.length - GASHU_AI_CACHE_MAX; i++) { delete all[keys[i]]; }
+          }
+          localStorage.setItem(GASHU_AI_CACHE_KEY, JSON.stringify(all));
+        } catch (e) {}
+      }
+      // 중복 호출 차단: 응답이 올 때까지 전송 버튼·빠른질문 칩을 모두 잠근다.
+      // 호출 중 여부는 기존 window.__gashuBotInFlight 플래그 하나로만 판단한다.
+      function gashuAiSetBusy(on) {
+        try {
+          document.querySelectorAll('#btnBotSend, [data-botquick], #botInput, #hubBotInput').forEach(function (el) {
+            if (!el) return;
+            el.disabled = !!on;
+            el.style.opacity = on ? '0.5' : '';
+            el.style.pointerEvents = on ? 'none' : '';
+          });
+        } catch (e) {}
+      }
+
+      /* ---- 마이페이지 닉네임 수정·생성 --------------------------------
+       * 생성 버튼으로 후보를 만들어 보여주고, 입력 필드에서 타이핑 수정·삭제 가능.
+       * 저장 시 형식·금칙어·예약어·중복(워크스페이스 이름 포함)을 모두 검사한다.
+       * ------------------------------------------------------------------ */
+      function getMyCurrentNickname() {
+        try {
+          if (window.__GASHU_CURRENT_ACCOUNT__) return String(window.__GASHU_CURRENT_ACCOUNT__);
+          var raw = localStorage.getItem('gashu_auth_session_v1');
+          if (raw) {
+            var sObj = JSON.parse(raw);
+            if (sObj && sObj.nickname) return String(sObj.nickname);
+          }
+        } catch (e) {}
+        try {
+          if (state && state.userProfile && state.userProfile.nickname) return String(state.userProfile.nickname);
+        } catch (e) {}
+        return '';
+      }
+
+      function myNickShowMsg(text, ok) {
+        var el = document.getElementById('myNickMsg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.style.color = text ? (ok ? '#1b7f3b' : '#CF0F47') : '';
+      }
+
+      function myNickCheck() {
+        var inEl = document.getElementById('myNickInput');
+        if (!inEl) return null;
+        var cur = getMyCurrentNickname();
+        var v = GASHU_NICK.validate(inEl.value, { currentNickname: cur });
+        if (!String(inEl.value || '').trim()) { myNickShowMsg('', true); return v; }
+        myNickShowMsg(v.msg, v.ok);
+        return v;
+      }
+
+      function myNickRenderSuggestions() {
+        var box = document.getElementById('myNickSuggest');
+        var inEl = document.getElementById('myNickInput');
+        if (!box || !inEl) return;
+        // 감성 구분 없이 전체 단어 풀에서 무작위로 뽑는다
+        var mode = 'all';
+        var cur = getMyCurrentNickname();
+        var picked = [];
+        var guard = 0;
+        while (picked.length < 5 && guard < 60) {
+          guard++;
+          var r = GASHU_NICK.generate({ mode: mode, exclude: picked });
+          var v = GASHU_NICK.validate(r.name, { currentNickname: cur });
+          if (!v.ok) continue;
+          if (picked.indexOf(r.name) >= 0) continue;
+          picked.push(r.name);
+        }
+        box.innerHTML = '';
+        picked.forEach(function (name) {
+          var chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'btn btn-outline btn-sm';
+          chip.style.fontSize = '11px';
+          chip.textContent = name;
+          chip.addEventListener('click', function () {
+            inEl.value = name;
+            myNickCheck();
+            inEl.focus();
+            try { inEl.setSelectionRange(name.length, name.length); } catch (e) {}
+          });
+          box.appendChild(chip);
+        });
+      }
+
+      function myNickSave() {
+        var inEl = document.getElementById('myNickInput');
+        if (!inEl) return;
+        var cur = getMyCurrentNickname();
+        var v = GASHU_NICK.validate(inEl.value, { currentNickname: cur });
+        if (!v.ok) { myNickShowMsg(v.msg, false); inEl.focus(); return; }
+        var next = v.value;
+        if (cur && next === cur) { myNickShowMsg('현재 닉네임과 같습니다.', true); return; }
+
+        try {
+          // 1) 등록 계정 목록의 키를 교체한다
+          var users = {};
+          try { users = JSON.parse(localStorage.getItem('gashu_registered_users_v1') || '{}'); } catch (e) {}
+          if (cur && users[cur]) {
+            var rec = users[cur];
+            delete users[cur];
+            rec.nickname = next;
+            users[next] = rec;
+          } else {
+            users[next] = users[next] || { nickname: next, createdAt: Date.now() };
+          }
+          localStorage.setItem('gashu_registered_users_v1', JSON.stringify(users));
+
+          // 2) 워크스페이스 상태 키를 새 닉네임으로 옮긴다
+          var base = 'gashu_simple_v98';
+          var oldKey = base + '::' + encodeURIComponent(cur || '');
+          var newKey = base + '::' + encodeURIComponent(next);
+          var payload = cur ? localStorage.getItem(oldKey) : null;
+          if (payload) {
+            localStorage.setItem(newKey, payload);
+            localStorage.removeItem(oldKey);
+          }
+
+          // 3) 세션과 현재 계정 표시를 갱신한다
+          try {
+            var rawS = localStorage.getItem('gashu_auth_session_v1');
+            if (rawS) {
+              var sObj = JSON.parse(rawS);
+              if (sObj) { sObj.nickname = next; localStorage.setItem('gashu_auth_session_v1', JSON.stringify(sObj)); }
+            }
+          } catch (e) {}
+          try { localStorage.setItem('gashu_recent_nickname_v1', next); } catch (e) {}
+          try { localStorage.setItem('gashu_device_nickname_v98', next); } catch (e) {}
+          window.__GASHU_CURRENT_ACCOUNT__ = next;
+          if (state && state.userProfile) state.userProfile.nickname = next;
+          if (state) state.accountOwner = next;
+          if (typeof saveState === 'function') saveState('닉네임 변경됨');
+          if (typeof refreshOpeningSettingsSummary === 'function') refreshOpeningSettingsSummary();
+
+          myNickShowMsg('닉네임을 ' + next + ' (으)로 변경했습니다.', true);
+          if (typeof toast === 'function') toast('닉네임이 변경되었습니다');
+        } catch (e) {
+          myNickShowMsg('닉네임 저장에 실패했습니다.', false);
+        }
+      }
+
+      document.addEventListener('click', function (ev) {
+        if (!ev.target || !ev.target.closest) return;
+        if (ev.target.closest('#btnMyNickGen')) { ev.preventDefault(); myNickRenderSuggestions(); return; }
+        if (ev.target.closest('#btnMyNickSave')) { ev.preventDefault(); myNickSave(); return; }
+      });
+      document.addEventListener('input', function (ev) {
+        if (ev.target && ev.target.id === 'myNickInput') myNickCheck();
+      });
+      // 설정 팝업이 열릴 때 현재 닉네임을 채워 둔다
+      document.addEventListener('click', function (ev) {
+        if (!ev.target || !ev.target.closest) return;
+        if (ev.target.closest('#btnOpenSettingsPopup, [data-open-settings]')) {
+          setTimeout(function () {
+            var inEl = document.getElementById('myNickInput');
+            if (inEl && !inEl.value) { inEl.value = getMyCurrentNickname(); myNickShowMsg('', true); }
+          }, 80);
+        }
+      });
+
+      // 일정 -> 캘린더(.ics) 내보내기.
+      // 캘린더 API 연동이 아니라 표준 iCalendar 파일을 내려받는 방식이라
+      // iOS 캘린더·Google 캘린더·Outlook 이 알아서 열며 권한 허용 절차가 필요 없다.
+      function icsEscape(s) {
+        return String(s || '')
+          .replace(/\\/g, '\\\\')
+          .replace(/;/g, '\\;')
+          .replace(/,/g, '\\,')
+          .replace(/\r?\n/g, '\\n');
+      }
+      function icsFoldLine(line) {
+        // RFC 5545: 한 줄 75옥텟 제한. 한글은 UTF-8 3바이트이므로 바이트 기준으로 접는다.
+        var out = [];
+        var cur = '';
+        var curBytes = 0;
+        for (var i = 0; i < line.length; i++) {
+          var ch = line[i];
+          var b = new TextEncoder().encode(ch).length;
+          if (curBytes + b > 73) { out.push(cur); cur = ' '; curBytes = 1; }
+          cur += ch; curBytes += b;
+        }
+        out.push(cur);
+        return out.join('\r\n');
+      }
+      function icsStamp(d) {
+        function p(n) { return String(n).padStart(2, '0'); }
+        return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) +
+          'T' + p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds()) + 'Z';
+      }
+      function buildItineraryIcs(t) {
+        if (!t) return null;
+        var rows = Array.isArray(t.itinerary) ? t.itinerary : [];
+        if (!rows.length) return null;
+        var now = icsStamp(new Date());
+        var lines = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//GASHU//Travel Hub//KO',
+          'CALSCALE:GREGORIAN',
+          'METHOD:PUBLISH',
+          'X-WR-CALNAME:' + icsEscape(t.title || '가슈 일정')
+        ];
+        var made = 0;
+        rows.forEach(function (it, idx) {
+          var dateStr = String(it.date || '').trim();
+          var m = dateStr.match(/^(\d{4})[-.\/]?(\d{2})[-.\/]?(\d{2})$/);
+          if (!m) return;
+          var ymd = m[1] + m[2] + m[3];
+          var timeStr = String(it.time || '').trim();
+          var tm = timeStr.match(/^(\d{1,2})\s*[:시]\s*(\d{2})?/);
+          var uid = 'gashu-' + (t.id || 'trip') + '-' + (it.id || idx) + '@gashu';
+          var summary = icsEscape(it.place || ('일정 ' + (idx + 1)));
+          lines.push('BEGIN:VEVENT');
+          lines.push('UID:' + uid);
+          lines.push('DTSTAMP:' + now);
+          if (tm) {
+            // 시각이 있으면 현지 기준 시각으로 그대로 기록한다(플로팅 타임).
+            // 해외 일정도 현지 시간으로 보이는 쪽이 의도에 맞다.
+            var hh = String(Math.min(23, parseInt(tm[1], 10))).padStart(2, '0');
+            var mi = String(tm[2] ? Math.min(59, parseInt(tm[2], 10)) : 0).padStart(2, '0');
+            lines.push('DTSTART:' + ymd + 'T' + hh + mi + '00');
+            var endH = String(Math.min(23, parseInt(hh, 10) + 1)).padStart(2, '0');
+            lines.push('DTEND:' + ymd + 'T' + endH + mi + '00');
+          } else {
+            // 시각이 없으면 종일 일정으로 넣는다.
+            var nd = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1));
+            function p2(n) { return String(n).padStart(2, '0'); }
+            lines.push('DTSTART;VALUE=DATE:' + ymd);
+            lines.push('DTEND;VALUE=DATE:' + nd.getUTCFullYear() + p2(nd.getUTCMonth() + 1) + p2(nd.getUTCDate()));
+          }
+          lines.push('SUMMARY:' + summary);
+          if (it.place) lines.push('LOCATION:' + icsEscape(it.place));
+          var desc = [];
+          if (it.day) desc.push(it.day + '일차');
+          if (it.note) desc.push(String(it.note));
+          if (desc.length) lines.push('DESCRIPTION:' + icsEscape(desc.join(' · ')));
+          lines.push('END:VEVENT');
+          made++;
+        });
+        lines.push('END:VCALENDAR');
+        if (!made) return null;
+        return { text: lines.map(icsFoldLine).join('\r\n') + '\r\n', count: made };
+      }
+      function exportItineraryToCalendar() {
+        var t = (typeof currentWorkspaceTrip === 'function') ? currentWorkspaceTrip() : activeTrip();
+        if (!t) { toast('여행을 먼저 선택해 주세요'); return; }
+        var pack = buildItineraryIcs(t);
+        if (!pack) { toast('내보낼 일정이 없습니다. 날짜가 있는 일정을 먼저 등록해 주세요'); return; }
+        try {
+          var blob = new Blob([pack.text], { type: 'text/calendar;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = (String(t.title || 'gashu').replace(/[^\w가-힣 .\-]/g, '') || 'gashu') + '.ics';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          toast(pack.count + '건의 일정을 캘린더 파일로 저장했습니다');
+        } catch (e) {
+          toast('캘린더 파일 생성에 실패했습니다');
+        }
+      }
+      window.exportItineraryToCalendar = exportItineraryToCalendar;
+      document.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('#btnExportItineraryIcs') : null;
+        if (b) { ev.preventDefault(); exportItineraryToCalendar(); }
+      });
+
       function askBot(q) {
         var box = document.getElementById('botMsgs');
         var cleanQ = String(q || '').trim();
         if (!cleanQ) return;
+        // 응답 대기 중이면 말풍선조차 만들지 않고 끊는다.
+        // (기존 가드는 말풍선·히스토리 기록 뒤에 걸려 중복 발화가 남았음)
+        if (window.__gashuBotInFlight) return;
         var ctxKey = getBotContextKey();
         var isHubMode = (ctxKey === 'HUB_MAIN');
 
@@ -5233,11 +5819,25 @@
             pendEl.remove();
             return;
           }
+
+          // 토큰 절약: 같은 맥락·같은 질문이면 저장된 응답을 그대로 쓰고 호출하지 않는다.
+          var cachedAns = gashuAiCacheRead(ctxKey, cleanQ);
+          if (cachedAns) {
+            pendEl.style.whiteSpace = 'pre-line';
+            pendEl.textContent = cachedAns;
+            saveBotMessageToHistory(ctxKey, 'bot', cachedAns, false);
+            box.scrollTop = box.scrollHeight;
+            return;
+          }
+
           window.__gashuBotInFlight = true;
+          gashuAiSetBusy(true);
           clearTimeout(window.__gashuBotSafetyTimer);
+          // 안전 타이머가 15초면 느린 요청이 끝나기 전에 잠금이 풀려 중복 호출이 났다. 45초로 둔다.
           window.__gashuBotSafetyTimer = setTimeout(function () {
             window.__gashuBotInFlight = false;
-          }, 15000);
+            gashuAiSetBusy(false);
+          }, 45000);
 
           function stripMarkdownSymbols(rawStr) {
             return String(rawStr || '')
@@ -5288,7 +5888,8 @@
             box.scrollTop = box.scrollHeight;
           }
 
-          var candidateModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+          // 토큰 절약: 후보 모델 3개 -> 2개. 재시도까지 곱해지면 클릭 1회에 9회까지 호출됐음.
+          var candidateModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 
           function isTransientDemandError(err) {
             var msg = String((err && err.message) || '').toLowerCase();
@@ -5344,7 +5945,8 @@
               })
               .catch(function (err) {
                 if (isTransientDemandError(err)) {
-                  if (att < 2) {
+                  // 토큰 절약: 모델당 재시도 3회 -> 1회
+                  if (att < 1) {
                     var waitMs = 700 * (att + 1);
                     return sleepMs(waitMs).then(function () {
                       return callWithRetryAndFallback(idx, att + 1);
@@ -5369,6 +5971,7 @@
           callWithRetryAndFallback(0, 0)
             .then(function (pack) {
               window.__gashuBotInFlight = false;
+              gashuAiSetBusy(false);
               clearTimeout(window.__gashuBotSafetyTimer);
               var j = pack.json;
               var rawAns = (j.candidates && j.candidates[0] && j.candidates[0].content &&
@@ -5381,6 +5984,7 @@
               pendEl.style.whiteSpace = 'pre-line';
               pendEl.textContent = ans;
               saveBotMessageToHistory(ctxKey, 'bot', ans, false);
+              gashuAiCacheWrite(ctxKey, cleanQ, ans);
 
               var isTodoOrPrepSearch = (cleanQ.indexOf('할일') >= 0 || cleanQ.indexOf('준비물') >= 0);
               var isFoodMapSearch = (cleanQ.indexOf('맛집') >= 0);
@@ -5442,6 +6046,7 @@
             })
             .catch(function (err) {
               window.__gashuBotInFlight = false;
+              gashuAiSetBusy(false);
               clearTimeout(window.__gashuBotSafetyTimer);
               var errMsg = 'Gemini API 호출 오류: ' + (err && err.message ? err.message : '네트워크 또는 키를 확인해 주세요.');
               if (errMsg.indexOf('leaked') >= 0) {
@@ -5982,17 +6587,62 @@ tickClock();
             updateFloatingAndFooter();
           }
         });
+        /* 시작일을 고르면 종료일 입력으로 바로 이어지게 한다.
+         * - 종료일의 선택 가능 범위를 시작일 이후로 맞춘다(같은 날 = 당일 여행 허용)
+         * - 종료일이 비었거나 시작일보다 앞이면 시작일로 맞춘다
+         * - 달력에서 고른 경우 종료일 달력을 바로 연다. 키보드로 치는 중에는 건너뛴다
+         *   (연·월·일 칸을 채우는 도중에 포커스가 넘어가면 입력이 끊기기 때문) */
+        function linkDateRangeInputs(startId, endId) {
+          var sEl = document.getElementById(startId);
+          var eEl = document.getElementById(endId);
+          if (!sEl || !eEl) return;
+          var lastKeyAt = 0;
+          sEl.addEventListener('keydown', function () { lastKeyAt = Date.now(); });
+          function syncEnd() {
+            var sv = sEl.value;
+            if (!sv) { eEl.removeAttribute('min'); return false; }
+            eEl.min = sv;
+            if (!eEl.value || eEl.value < sv) eEl.value = sv;
+            return true;
+          }
+          sEl.addEventListener('change', function () {
+            if (!syncEnd()) return;
+            if (!/^(19|20|21)\d{2}-/.test(sEl.value)) return;
+            if (Date.now() - lastKeyAt < 800) return;
+            setTimeout(function () {
+              try { eEl.focus(); } catch (e) {}
+              try { if (typeof eEl.showPicker === 'function') eEl.showPicker(); } catch (e) {}
+            }, 60);
+          });
+          eEl.addEventListener('focus', syncEnd);
+          eEl.addEventListener('change', function () {
+            if (sEl.value && eEl.value && eEl.value < sEl.value) {
+              eEl.value = sEl.value;
+              toast('종료일은 시작일보다 앞설 수 없어 시작일로 맞췄습니다');
+            }
+          });
+        }
+        linkDateRangeInputs('mStart', 'mEnd');
+        linkDateRangeInputs('editTripStartIn', 'editTripEndIn');
+
         document.getElementById('btnCreateTrip').addEventListener('click', function () {
           var title = document.getElementById('mTitle').value.trim();
           if (!title) return;
           var isDom = document.getElementById('mDom').value === 'true';
           var caseKey = document.getElementById('mCase').value || 'city';
-          var startD = document.getElementById('mStart').value || '2027-05-01';
+          var rawEndD = document.getElementById('mEnd').value;
+          var startD = document.getElementById('mStart').value || rawEndD || '2027-05-01';
+          // 종료일을 비우면 시작일과 같은 날(당일 여행)로 둔다
+          var endD = rawEndD || startD;
+          if (endD < startD) {
+            toast('종료일은 시작일과 같거나 그 이후여야 합니다');
+            return;
+          }
           var curr = document.getElementById('mCurr').value.trim() || (isDom ? 'KRW' : 'USD');
           var newId = 't_' + Date.now();
           var nt = {
             id: newId, title: title, dest: document.getElementById('mDest').value.trim() || title, isDomestic: isDom,
-            status: 'upcoming', isArchived: false, startDate: startD, endDate: document.getElementById('mEnd').value || '2027-05-05',
+            status: 'upcoming', isArchived: false, startDate: startD, endDate: endD,
             currency: curr, fxRate: isDom ? 1 : (curr === 'JPY' ? 9.1 : (curr === 'EUR' ? 1495 : (curr === 'TWD' ? 42.5 : 1385))),
             taxPct: (!isDom && curr === 'USD') ? 4.712 : 0, tipPct: (!isDom && curr === 'USD') ? 18 : 0,
             weather: '', outfit: '',
@@ -6779,6 +7429,8 @@ tickClock();
           document.getElementById('editTripTitleIn').value = tr.title || '';
           document.getElementById('editTripStartIn').value = tr.startDate || '';
           document.getElementById('editTripEndIn').value = tr.endDate || '';
+          if (tr.startDate) document.getElementById('editTripEndIn').min = tr.startDate;
+          else document.getElementById('editTripEndIn').removeAttribute('min');
           document.getElementById('editTripCountryIn').value = tr.isDomestic ? 'domestic' : 'overseas';
           document.getElementById('editTripRegionIn').value = tr.dest || '';
           syncTripEditThemePreview(tr.themeKey || state.hubTheme || 'forest_petal');
@@ -6804,9 +7456,15 @@ tickClock();
           var newEnd = document.getElementById('editTripEndIn').value;
           var newCountry = document.getElementById('editTripCountryIn').value;
           var newRegion = document.getElementById('editTripRegionIn').value.trim();
+          var finalStart = newStart || tr.startDate || '';
+          var finalEnd = newEnd || tr.endDate || finalStart;
+          if (finalStart && finalEnd && finalEnd < finalStart) {
+            toast('종료일은 시작일과 같거나 그 이후여야 합니다');
+            return;
+          }
           if (newTitle) tr.title = newTitle;
-          if (newStart) tr.startDate = newStart;
-          if (newEnd) tr.endDate = newEnd;
+          if (finalStart) tr.startDate = finalStart;
+          if (finalEnd) tr.endDate = finalEnd;
           tr.isDomestic = (newCountry === 'domestic');
           if (newRegion) tr.dest = newRegion;
           tr.themeKey = document.getElementById('editTripThemeIn').value || 'purple';
@@ -7072,8 +7730,8 @@ tickClock();
       // --- v98 Unified Opening Gate (Nickname -> Password below, 10m Login Session, 24h OTP Session) ---
       var V98_OTP_SECRET = 'ZN34SGWZO7KEZJPYTHOB2EYERKNDDHO5';
       var V98_OTP_URI = 'otpauth://totp/GASHU:TravelHub?secret=ZN34SGWZO7KEZJPYTHOB2EYERKNDDHO5&issuer=GASHU';
-      var LOGIN_SESSION_TTL_MS = 10 * 60 * 1000;  // 10분 로그인 세션 (새로고침 시 10분간 유지)
-      var OTP_SESSION_TTL_MS = 24 * 60 * 60 * 1000;      // 24시간 (OTP 인증 세션)
+      var LOGIN_SESSION_TTL_MS = 60 * 60 * 1000;  // 1시간 (index.html SESSION_TTL_MS 와 동일)
+      var OTP_SESSION_TTL_MS = 60 * 60 * 1000;      // 1시간 (세션 정책 일원화)
       var activeOpeningMode = 'unified_setup';
       var v98SessionUnlocked = false;
 
@@ -7249,10 +7907,10 @@ tickClock();
         var det = document.getElementById('settingsProfileDetail');
         if (bdg) bdg.textContent = prof.initialized ? (prof.nickname + '님') : '미설정';
         if (det) {
-          var loginLeft = isLoginSessionValid(prof) ? (Math.max(1, Math.ceil((prof.loginVerifiedUntil - Date.now()) / 60000)) + '분 남음') : '만료(10분)';
-          var otpLeft = isOtpSessionValid(prof) ? (Math.max(1, Math.ceil((prof.otpVerifiedUntil - Date.now()) / 3600000)) + '시간 남음') : '만료(24시간)';
+          var loginLeft = isLoginSessionValid(prof) ? (Math.max(1, Math.ceil((prof.loginVerifiedUntil - Date.now()) / 60000)) + '분 남음') : '만료(1시간)';
+          var otpLeft = isOtpSessionValid(prof) ? (Math.max(1, Math.ceil((prof.otpVerifiedUntil - Date.now()) / 60000)) + '분 남음') : '만료(1시간)';
           det.textContent = prof.initialized
-            ? ('닉네임: ' + prof.nickname + ' · 로그인 세션(10분): ' + loginLeft + ' · OTP 세션(24시간): ' + otpLeft)
+            ? ('닉네임: ' + prof.nickname + ' · 로그인 세션(1시간): ' + loginLeft + ' · OTP 세션(1시간): ' + otpLeft)
             : '최초 프로필이 아직 설정되지 않았습니다.';
         }
       }
@@ -7446,19 +8104,19 @@ tickClock();
           v98UpdateOtpLiveText();
           if (btnSub) btnSub.textContent = '설정 완료하고 시작하기';
         } else if (!isOtpSessionValid(prof)) {
-          // OTP 세션(24시간) 만료 시 닉네임·비번(10분) + OTP(24시간) 인증
+          // OTP 세션(1시간) 만료 시 닉네임·비번 + OTP 인증
           activeOpeningMode = 'case1_pw_otp';
           saveRememberedDeviceNickname(prof.nickname);
           var rNick1 = document.getElementById('opAuth1RememberedNick');
           var nIn1 = document.getElementById('opAuth1NickIn');
           if (rNick1) rNick1.textContent = '기기 기억 닉네임: ' + prof.nickname;
           if (nIn1 && !nIn1.value) nIn1.value = prof.nickname;
-          if (subEl) subEl.textContent = prof.nickname + '님 · 로그인(10분) + Google OTP(24시간)';
+          if (subEl) subEl.textContent = prof.nickname + '님 · 로그인 + Google OTP (세션 1시간)';
           if (c1) c1.classList.remove('hidden');
 
           if (btnSub) btnSub.textContent = '시작하기';
         } else if (!isLoginSessionValid(prof)) {
-          // OTP(24시간) 유효하지만 닉네임·비번 로그인 세션(10분) 만료 시 비번만 입력
+          // OTP 세션 유효하지만 로그인 세션 만료 시 비번만 입력
           activeOpeningMode = 'case2_pw_only';
           saveRememberedDeviceNickname(prof.nickname);
           var rNick2a = document.getElementById('opAuth2RememberedNick');
@@ -7466,13 +8124,13 @@ tickClock();
           if (rNick2a) rNick2a.textContent = '기기 기억 닉네임: ' + prof.nickname;
           if (nIn2a) nIn2a.value = prof.nickname;
           var otpRemH = Math.max(1, Math.ceil((prof.otpVerifiedUntil - Date.now()) / 3600000));
-          if (subEl) subEl.textContent = prof.nickname + '님 · 비밀번호 인증 (로그인 세션 10분)';
+          if (subEl) subEl.textContent = prof.nickname + '님 · 비밀번호 인증 (로그인 세션 1시간)';
           if (c2) c2.classList.remove('hidden');
           var remEl = document.getElementById('opAuth2SessionRemain');
           if (remEl) remEl.textContent = '로그인 세션 만료(10분 유지) · OTP 세션 약 ' + otpRemH + '시간 남음';
           if (btnSub) btnSub.textContent = '시작하기';
         } else {
-          // 로그인(10분) 세션 유효 시 오프닝 화면 숨김
+          // 로그인 세션 유효 시 오프닝 화면 숨김
           v98SessionUnlocked = true;
           overlay.classList.add('hidden');
           refreshOpeningSettingsSummary();
@@ -7497,29 +8155,21 @@ tickClock();
         refreshOpeningSettingsSummary();
       }
 
+      // 상단 가드가 이미 세션을 확인하고 통과시킨 뒤에만 이 코드가 실행된다.
+      // 여기서 한 번 더 막으면 화면 전체를 숨긴 채 아무 안내도 못 띄우는 상태가 되므로
+      // 차단하지 않고 통과시킨다. 세션 만료는 아래 주기 점검이 로그인 페이지로 되돌린다.
       function v98EnforceGate() {
-        if (!v98CanAccessHub()) {
-          state.activeTripId = null;
-          document.querySelectorAll('.tab-section').forEach(function (s) { s.classList.add('hidden'); });
-          var fnav = document.getElementById('footerNav');
-          if (fnav) fnav.classList.add('hidden');
-          renderOpeningGate();
-          return false;
-        }
         var ov = document.getElementById('openingGateOverlay');
         if (ov) ov.classList.add('hidden');
         refreshOpeningSettingsSummary();
         return true;
       }
 
+      // 인증은 이 페이지 맨 위의 setupTripPageGuardAndAccountStorage 가드가 단독으로 책임진다.
+      // 여기서 switchTab 을 한 번 더 감싸면, 세션이 없을 때 renderOpeningGate() 가
+      // 존재하지 않는 #openingGateOverlay 를 찾다가 조용히 return 해서
+      // 모든 탭 이동과 카드 클릭이 아무 반응 없이 죽는다. 그래서 감싸지 않는다.
       var baseSwitchTabV98 = switchTab;
-      switchTab = function (tab) {
-        if (!v98CanAccessHub()) {
-          renderOpeningGate();
-          return;
-        }
-        baseSwitchTabV98(tab);
-      };
 
       function handleOpeningSubmitAction() {
         var prof = getOpeningProfile();
@@ -7583,7 +8233,7 @@ tickClock();
             try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch (e) {}
             document.getElementById('openingGateOverlay').classList.add('hidden');
             refreshOpeningSettingsSummary();
-            toast(prof.nickname + '님 로그인(10분) · OTP(24시간) 세션 시작!');
+            toast(prof.nickname + '님 로그인 · OTP 세션 시작! (1시간)');
             baseSwitchTabV98('hub');
           });
           return;
@@ -7619,7 +8269,7 @@ tickClock();
             document.getElementById('opAuth1OtpIn').value = '';
             document.getElementById('openingGateOverlay').classList.add('hidden');
             refreshOpeningSettingsSummary();
-            toast('로그인(10분) + 구글 OTP(24시간) 인증 완료');
+            toast('로그인 + 구글 OTP 인증 완료 (세션 1시간)');
             baseSwitchTabV98('hub');
           });
           return;
@@ -7680,11 +8330,22 @@ tickClock();
         if (activeOpeningMode === 'case1_pw_otp') {
 
         }
-        var prof = getOpeningProfile();
-        if (v98SessionUnlocked && prof.initialized && !isLoginSessionValid(prof) && !isOtpSessionValid(prof)) {
-          v98SessionUnlocked = false;
-          toast('세션이 만료되어 다시 인증해 주세요.');
-          v98EnforceGate();
+        // 세션 주기 점검: 만료되면 조용히 멈추지 말고 로그인 페이지로 되돌린다.
+        // (기존에는 v98EnforceGate() 가 화면만 숨겨서 앱이 멈춘 것처럼 보였다)
+        if (window.__gashuRedirectingToLogin) return;
+        var sessionAlive = false;
+        try {
+          var rawSess = localStorage.getItem('gashu_auth_session_v1');
+          if (rawSess) {
+            var sObj = JSON.parse(rawSess);
+            sessionAlive = !!(sObj && sObj.authenticated && sObj.nickname &&
+              sObj.expiresAt && Date.now() < Number(sObj.expiresAt));
+          }
+        } catch (e) { sessionAlive = false; }
+        if (!sessionAlive) {
+          window.__gashuRedirectingToLogin = true;
+          try { toast('세션이 만료되어 로그인 화면으로 이동합니다.'); } catch (e) {}
+          setTimeout(function () { window.location.replace('./index.html'); }, 900);
         }
       }, 5000);
 
@@ -7765,12 +8426,20 @@ tickClock();
 
         function buildSyncableStateSnapshot() {
           var copy = JSON.parse(JSON.stringify(state || {}));
-          var gemK = (typeof getGeminiKeyVal === 'function') ? getGeminiKeyVal() : (copy.geminiApiKey || '');
-          if (gemK) copy.geminiApiKey = gemK;
           if (!copy.hubTheme && state && state.hubTheme) copy.hubTheme = state.hubTheme;
+          // 보안: API 키·토큰은 동기화 대상에서 제외한다.
+          // 저장소에 올라간 state.json 은 복호화 가능하므로 자격증명을 담으면 공개와 같다.
+          // 키는 각 기기 localStorage(gashu_gemini_key / gashu_github_sync_v98)에만 보관한다.
+          if (typeof window.stripSecretsFromState === 'function') {
+            copy = window.stripSecretsFromState(copy);
+          } else {
+            delete copy.geminiApiKey;
+            delete copy.syncedGhConfig;
+          }
+          // 저장소 주소는 민감 정보가 아니므로 토큰 없이 주소만 남긴다.
           var ghCfg = readGhConfig();
-          if (ghCfg && (ghCfg.repo || ghCfg.token)) {
-            copy.syncedGhConfig = { repo: ghCfg.repo || DEFAULT_REPO, token: ghCfg.token || '' };
+          if (ghCfg && ghCfg.repo) {
+            copy.syncedGhConfig = { repo: ghCfg.repo };
           }
           return copy;
         }
@@ -8069,17 +8738,22 @@ tickClock();
             savePersistentAuthSession(prof);
             try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch (e) {}
             refreshOpeningSettingsSummary();
-            toast('OTP 24시간 및 로그인 세션이 초기화되었습니다');
+            toast('OTP 및 로그인 세션이 초기화되었습니다');
           });
         }
 
         var btnReopenGate = document.getElementById('btnReopenOpeningGate');
         if (btnReopenGate) {
           btnReopenGate.addEventListener('click', function () {
+            // 잠금 화면 마크업은 index.html 에만 있다. 여기서 renderOpeningGate() 를 부르면
+            // 설정만 닫히고 아무 일도 일어나지 않으므로, 세션을 끊고 로그인 페이지로 보낸다.
             v98SessionUnlocked = false;
-            document.getElementById('settingsFullPopup').classList.add('hidden');
-            renderOpeningGate();
-            toast('오프닝 잠금 화면을 열었습니다');
+            var pop = document.getElementById('settingsFullPopup');
+            if (pop) pop.classList.add('hidden');
+            try { localStorage.removeItem('gashu_auth_session_v1'); } catch (e) {}
+            window.__gashuRedirectingToLogin = true;
+            toast('잠금 화면으로 이동합니다.');
+            setTimeout(function () { window.location.replace('./index.html'); }, 600);
           });
         }
 
@@ -8238,7 +8912,7 @@ tickClock();
             savePersistentAuthSession(p);
             try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch (e) {}
             document.getElementById('openingGateOverlay').classList.add('hidden');
-            toast('Passkey 인증 완료 (24시간 세션 시작)');
+            toast('Passkey 인증 완료 (세션 1시간)');
             baseSwitchTabV98('hub');
           });
         }
@@ -8531,8 +9205,12 @@ tickClock();
             try { localStorage.setItem(KEY_STATE, JSON.stringify(state)); } catch (e) {}
             var setPop = document.getElementById('settingsFullPopup');
             if (setPop) setPop.classList.add('hidden');
-            renderOpeningGate();
+            // 세션을 실제로 끊고 로그인 페이지로 보낸다.
+            // (renderOpeningGate() 는 이 페이지에 잠금 화면이 없어 아무 일도 하지 않았다)
+            try { localStorage.removeItem('gashu_auth_session_v1'); } catch (e) {}
+            window.__gashuRedirectingToLogin = true;
             if (typeof toast === 'function') toast('로그아웃되었습니다');
+            setTimeout(function () { window.location.replace('./index.html'); }, 600);
           });
         }
       })();
@@ -8713,6 +9391,7 @@ tickClock();
         window.addEventListener('popstate', function () {
           if (activeSheetStack.length > 0) {
             closingFromPopstate = true;
+            window.__gashuSheetClosedByPopAt = Date.now();
             var topId = activeSheetStack.pop();
             var desc = sheetDescriptors.find(function (d) { return d.id === topId; });
             if (desc) {
@@ -8750,6 +9429,50 @@ tickClock();
 
         ensureHistoryTrap();
 
+        /* 뒤로가기 → 허브 이동.
+         * 기존에는 로드 시점에 pushState 로 덫 항목만 쌓았는데, Chrome 은 사용자 조작 없이
+         * 쌓인 항목을 뒤로가기에서 건너뛰므로 워크스페이스에서 뒤로가기를 누르면 사이트를 벗어났다.
+         * 그래서 여행 화면에 들어갈 때(카드 클릭 = 사용자 조작) 항목을 쌓고,
+         * 뒤로가기로 그 항목이 빠지면 허브로 돌아가게 한다. */
+        var TRIP_HISTORY_STATE = { __gashuNavTrap: true, gashuView: 'trip' };
+        var pendingTripEntry = false;
+        function isTripHistoryState(st) { return !!(st && st.gashuView === 'trip'); }
+        function inTripView() { return currentTab !== 'hub' && hasActiveTrip(); }
+        function userHasInteracted() {
+          try { return !navigator.userActivation || navigator.userActivation.hasBeenActive; } catch (e) { return true; }
+        }
+        function ensureTripHistoryEntry() {
+          if (!inTripView()) { pendingTripEntry = false; return; }
+          var st = window.history && window.history.state;
+          if (isTripHistoryState(st) || (st && st.gashuSheet)) { pendingTripEntry = false; return; }
+          // 새로고침으로 워크스페이스가 복원된 직후처럼 아직 조작이 없으면 첫 조작 때 쌓는다
+          if (!userHasInteracted()) { pendingTripEntry = true; return; }
+          try { window.history.pushState(TRIP_HISTORY_STATE, '', window.location.href); } catch (e) {}
+          pendingTripEntry = false;
+        }
+        ['click', 'keydown', 'touchend'].forEach(function (evName) {
+          document.addEventListener(evName, function () {
+            if (pendingTripEntry) ensureTripHistoryEntry();
+          }, true);
+        });
+
+        var baseSwitchTabForHistory = switchTab;
+        switchTab = function (tab) {
+          var wasTrip = inTripView();
+          baseSwitchTabForHistory(tab);
+          var nowTrip = inTripView();
+          if (nowTrip) {
+            ensureTripHistoryEntry();
+          } else if (wasTrip && !window.__gashuHubByPopstate && isTripHistoryState(window.history.state)) {
+            // 화면의 버튼으로 허브에 돌아온 경우: 쌓아 둔 여행 화면 항목을 걷어낸다
+            window.__gashuSuppressPopstateToHub = true;
+            try { window.history.back(); } catch (e) {}
+            setTimeout(function () { window.__gashuSuppressPopstateToHub = false; }, 300);
+          }
+        };
+        // 새로고침 복원으로 이미 여행 화면에 있는 경우
+        setTimeout(ensureTripHistoryEntry, 0);
+
         window.addEventListener('popstate', function (ev) {
           ensureHistoryTrap();
           // If a sheet/modal/popup was just closed by popstate or saving a log, do not force-jump to hub
@@ -8766,13 +9489,18 @@ tickClock();
             return !!(el && !el.classList.contains('hidden'));
           });
           if (anyPopupVisible) return;
+          // 방금 뒤로가기로 시트·팝업이 닫힌 것이면 화면은 그대로 둔다
+          if (window.__gashuSheetClosedByPopAt && (Date.now() - window.__gashuSheetClosedByPopAt < 250)) return;
+          // 여행 화면 항목이 아직 남아 있으면(그 위의 항목만 빠진 것) 그대로 둔다
+          if (isTripHistoryState(ev && ev.state)) return;
           var onHub = (currentTab === 'hub') || !hasActiveTrip();
-          if (!onHub && currentTab !== 'travelog') {
+          if (!onHub) {
             if (typeof closeAllBottomSheetsOnFooterNav === 'function') {
               closeAllBottomSheetsOnFooterNav();
             }
             if (typeof switchTab === 'function') {
-              switchTab('hub');
+              window.__gashuHubByPopstate = true;
+              try { switchTab('hub'); } finally { window.__gashuHubByPopstate = false; }
             }
             if (typeof toast === 'function') {
               toast('허브 화면으로 이동했습니다');

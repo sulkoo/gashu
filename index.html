@@ -178,6 +178,68 @@
       color: var(--danger);
     }
 
+    /* 닉네임 생성 UI */
+    .nick-gen-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      align-items: stretch;
+    }
+    .nick-gen-select {
+      flex: 1;
+      min-width: 0;
+      height: 44px;
+      padding: 0 12px;
+      border: 1px solid #bdbdbd;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #111315;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .nick-gen-btn {
+      flex: 0 0 auto;
+      height: 44px;
+      padding: 0 16px;
+      border: 1px solid #181818;
+      border-radius: 6px;
+      background: #181818;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nick-gen-btn:active { opacity: 0.85; }
+    .nick-gen-btn-full { flex: 1; width: 100%; }
+    .nick-suggest-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .nick-chip {
+      padding: 7px 11px;
+      border: 1px solid #d4d4d4;
+      border-radius: 999px;
+      background: #fafafa;
+      font-size: 12px;
+      font-weight: 600;
+      color: #111315;
+      cursor: pointer;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .nick-chip:hover { background: #f0f0f0; border-color: #9e9e9e; }
+    .nick-chip.is-picked { background: #181818; color: #ffffff; border-color: #181818; }
+    .nick-check-msg {
+      min-height: 18px;
+      margin: 8px 2px 0;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .nick-check-msg.is-ok { color: #1b7f3b; }
+    .nick-check-msg.is-bad { color: var(--danger); }
+
     .primary-btn {
       margin-top: 18px;
       width: 100%;
@@ -260,7 +322,12 @@
             placeholder="닉네임 입력 (최대 20자)"
             autocomplete="username"
           />
+          <div class="nick-gen-row">
+            <button type="button" id="btnGenNickname" class="nick-gen-btn nick-gen-btn-full">닉네임 생성</button>
+          </div>
+          <div id="nickSuggestBox" class="nick-suggest-box hidden"></div>
         </div>
+        <p id="nickCheckMsg" class="nick-check-msg"></p>
         <p id="step1Error" class="error-msg"></p>
         <button type="submit" class="primary-btn">다음</button>
       </form>
@@ -346,13 +413,258 @@
   </main>
 
   <script>
+    /* =====================================================================
+     * 가슈 닉네임 생성·검증 모듈 (규칙 기반 조합 엔진)
+     * - 단어 풀 4종(부사/형용사/수식어/명사)을 관형어 순서로 조합
+     * - 금칙어는 단어 풀 단계와 최종 조합 단계 양쪽에서 검사
+     * - 중복 검사는 로컬 레지스트리 + 원격 훅(GASHU_NICK.remoteTaken) 2단계
+     * ===================================================================== */
+    window.GASHU_NICK = (function () {
+      var BANNED_WORDS = [
+        '시발','씨발','ㅆㅂ','ㅅㅂ','병신','ㅂㅅ','지랄','ㅈㄹ','미친놈','미친년',
+        '개새끼','개객기','새끼','ㅅㄲ','닥쳐','꺼져','호로','쌍놈','잡놈',
+        '또라이','돌아이','정신병자','찌질이','쓰레기',
+        '섹스','야동','포르노','자위','오나니','보지','자지','성기','음란','변태',
+        '강간','성폭행','창녀','걸레','매춘','조건만남','떡치','따먹',
+        '노출증','19금','성인물','페티시','수간',
+        '정신지체','틀딱','한남','한녀','김치녀','된장녀','맘충',
+        '급식충','흑형','깜둥이','짱개','쪽바리','섬숭이','홍어',
+        '일베','메갈','워마드','화냥년','꼴페미'
+      ];
+
+      var POOL = {
+        adverbs: [
+          '노래하는','달리기를잘하는','춤을추는','살금살금','씩씩하게','폴짝폴짝',
+          '뒤뚱뒤뚱','소곤소곤','호기심가득','신나게','느긋하게','우당탕탕',
+          '사뿐사뿐','꾸벅꾸벅','방긋방긋','어슬렁어슬렁','휘파람부는','점프하는',
+          '구르는','빙글빙글','조용히','몰래','당당하게','헤엄치는','날아가는',
+          '낮잠자는','늦잠자는','간식찾는','산책하는','하품하는','꿈꾸는',
+          '바람을가르는','별빛을삼킨','안개를걷는','달빛을머금은','파도를타는','숲길을거니는'
+        ],
+        adjectives: [
+          '귀여운','엉뚱한','발랄한','포동포동한','말랑말랑한','보들보들한',
+          '반짝이는','수줍은','용감한','게으른','복슬복슬한','통통한',
+          '명랑한','새침한','따뜻한','시원한','재치있는','든든한',
+          '신비로운','고요한','은은한','단단한','부드러운','화려한',
+          '꼬질꼬질한','뽀송뽀송한','느릿느릿한','빛나는','행복한','평화로운'
+        ],
+        modifiers: {
+          nebok: [
+            '빨간내복','분홍양말','노란고무장화','파란줄무늬잠옷','초록수면바지',
+            '보라색목도리','주황우비','하얀털모자','회색후드티','민트장갑',
+            '땡땡이앞치마','별무늬덧신','꽃무늬보자기','따끈한군고구마','달콤한붕어빵',
+            '바삭한감자칩','말랑한인절미','고소한팝콘','시원한식혜','작은조개껍질'
+          ],
+          indian: [
+            '구름위의','새벽안개속','은빛강가의','황금들판의','달빛아래',
+            '붉은노을의','푸른초원의','설산너머','비밀숲속의','이슬맺힌',
+            '천둥소리의','바람부는언덕의','별똥별아래','호숫가안개의','가을단풍의',
+            '봄꽃향기의','겨울눈꽃의','태양을향한','물안개속의','오래된참나무의'
+          ]
+        },
+        nouns: {
+          nebok: [
+            '강아지','양말','고양이','토끼','햄스터','오리','펭귄','곰돌이',
+            '다람쥐','너구리','고슴도치','병아리','물개','알파카','코알라',
+            '판다','두더지','카피바라','식빵','만두'
+          ],
+          indian: [
+            '여우','수달','늑대','사슴','부엉이','독수리','호랑이','표범',
+            '사자','돌고래','고래','하늘소','나비','매사냥꾼','바람결',
+            '달그림자','솔개','학','순록','산양'
+          ]
+        }
+      };
+
+      function normalizeText(str) {
+        return String(str || '')
+          .toLowerCase()
+          .replace(/[\s\u200B-\u200D\uFEFF\-_.,!?~`@#$%^&*()+=|\\/<>[\]{}:;"']/g, '');
+      }
+
+      function checkProfanity(text) {
+        var n = normalizeText(text);
+        if (!n) return { blocked: false, matched: null };
+        for (var i = 0; i < BANNED_WORDS.length; i++) {
+          var w = normalizeText(BANNED_WORDS[i]);
+          if (w && n.indexOf(w) >= 0) return { blocked: true, matched: BANNED_WORDS[i] };
+        }
+        return { blocked: false, matched: null };
+      }
+
+      function safeWords(list) {
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+          var w = String(list[i] || '').trim();
+          if (w && !checkProfanity(w).blocked && out.indexOf(w) < 0) out.push(w);
+        }
+        return out;
+      }
+
+      function pool(category, mode) {
+        if (category === 'adverbs') return safeWords(POOL.adverbs);
+        if (category === 'adjectives') return safeWords(POOL.adjectives);
+        var box = POOL[category];
+        if (!box) return [];
+        if (mode === 'nebok') return safeWords(box.nebok);
+        if (mode === 'indian') return safeWords(box.indian);
+        return safeWords(box.nebok.concat(box.indian));
+      }
+
+      function pick(arr) {
+        if (!arr || !arr.length) return '';
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function join(parts, spaced) {
+        var c = parts.map(function (p) { return String(p || '').trim(); }).filter(Boolean);
+        return spaced ? c.join(' ') : c.join('');
+      }
+
+      // 모드: 'nebok'(내복·양말) | 'indian'(인디언 감성) | 'all'(혼합)
+      function buildOne(mode, spaced) {
+        var eff = mode;
+        if (mode === 'all' || !mode) eff = Math.random() < 0.5 ? 'nebok' : 'indian';
+        var adv = pool('adverbs', eff);
+        var adj = pool('adjectives', eff);
+        var mod = pool('modifiers', eff);
+        var nou = pool('nouns', eff);
+        if (!nou.length) return { name: '행복한구름여우', style: '기본' };
+
+        var roll = Math.random();
+        var parts;
+        if (eff === 'nebok') {
+          parts = (roll < 0.65)
+            ? [pick(adv), pick(mod), pick(nou)]
+            : [pick(adj), pick(mod), pick(nou)];
+          return { name: join(parts, spaced), style: '내복·양말' };
+        }
+        if (roll < 0.5) parts = [pick(adv), pick(mod), pick(nou)];
+        else if (roll < 0.85) parts = [pick(mod), pick(adj), pick(nou)];
+        else parts = [pick(adv), pick(adj), pick(nou)];
+        return { name: join(parts, spaced), style: '인디언 감성' };
+      }
+
+      var MAX_LEN = 20;
+
+      // 길이 제한을 지키는 닉네임이 나올 때까지 제한 횟수만큼 재시도
+      function generate(opts) {
+        var o = opts || {};
+        var maxLen = Number(o.maxLength || MAX_LEN);
+        for (var i = 0; i < 40; i++) {
+          var r = buildOne(o.mode, !!o.spaced);
+          if (!r.name) continue;
+          if (r.name.length > maxLen) continue;
+          if (checkProfanity(r.name).blocked) continue;
+          if (o.exclude && o.exclude.indexOf(r.name) >= 0) continue;
+          return r;
+        }
+        // 제한을 만족하는 조합을 못 찾으면 짧은 패턴으로 축약
+        var short = join([pick(pool('adjectives')), pick(pool('nouns', o.mode))], !!o.spaced);
+        return { name: short.slice(0, maxLen), style: '짧은 조합' };
+      }
+
+      /* ---- 중복 검사 ----------------------------------------------------
+       * 로컬: 이 기기에 등록된 계정 목록과 워크스페이스 상태 키
+       * 원격: GASHU_NICK.remoteTaken 을 교체하면 공유 저장소 조회로 확장됨
+       *      (현재는 공유 저장소가 없어 항상 false 를 돌려줌)
+       * ------------------------------------------------------------------ */
+      function localTakenSet() {
+        var set = {};
+        function add(n) {
+          var k = normalizeText(n);
+          if (k) set[k] = true;
+        }
+        try {
+          var users = JSON.parse(localStorage.getItem('gashu_registered_users_v1') || '{}');
+          Object.keys(users).forEach(add);
+        } catch (e) {}
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i);
+            if (key && key.indexOf('gashu_simple_v98::') === 0) {
+              add(decodeURIComponent(key.slice('gashu_simple_v98::'.length)));
+            }
+          }
+        } catch (e) {}
+        return set;
+      }
+
+      // 교체 지점: 공유 저장소가 생기면 여기서 조회하도록 바꾼다.
+      function remoteTaken(/* nick */) {
+        return Promise.resolve(false);
+      }
+
+      var RESERVED = ['관리자','운영자','admin','administrator','gashu','가슈','master','root','system','운영팀','고객센터'];
+
+      // 형식·금칙어·예약어·중복을 한 번에 검사한다.
+      // 반환: { ok, code, msg }
+      function validate(nick, opts) {
+        var o = opts || {};
+        var raw = String(nick == null ? '' : nick);
+        var trimmed = raw.trim();
+
+        if (!trimmed) return { ok: false, code: 'empty', msg: '닉네임을 입력해 주세요.' };
+        if (/^\s/.test(raw)) return { ok: false, code: 'lead_space', msg: '첫 글자는 띄어쓰기를 쓸 수 없습니다.' };
+        // 기존 계정 '슭'이 1자이므로 최소 길이는 1자로 둔다(기존 index.html 규칙과 동일).
+        if (trimmed.length < 1) return { ok: false, code: 'too_short', msg: '닉네임을 입력해 주세요.' };
+        if (trimmed.length > MAX_LEN) return { ok: false, code: 'too_long', msg: '닉네임은 최대 ' + MAX_LEN + '자까지 가능합니다.' };
+        if (!/^[가-힣a-zA-Z0-9 ]+$/.test(trimmed)) {
+          return { ok: false, code: 'charset', msg: '한글·영문·숫자·띄어쓰기만 쓸 수 있습니다.' };
+        }
+        if (/^[0-9]+$/.test(trimmed)) return { ok: false, code: 'digits_only', msg: '숫자만으로는 만들 수 없습니다.' };
+
+        var prof = checkProfanity(trimmed);
+        if (prof.blocked) return { ok: false, code: 'banned', msg: '사용할 수 없는 표현이 들어 있습니다.' };
+
+        var nk = normalizeText(trimmed);
+        for (var i = 0; i < RESERVED.length; i++) {
+          if (nk === normalizeText(RESERVED[i])) {
+            return { ok: false, code: 'reserved', msg: '운영 예약어는 사용할 수 없습니다.' };
+          }
+        }
+
+        // 본인이 이미 쓰고 있는 닉네임은 중복으로 보지 않는다(마이페이지 재저장 대비)
+        var mine = normalizeText(o.currentNickname || '');
+        if (!(mine && nk === mine)) {
+          var taken = localTakenSet();
+          if (taken[nk]) return { ok: false, code: 'duplicate', msg: '이미 사용 중인 닉네임입니다.' };
+        }
+        return { ok: true, code: 'ok', msg: '사용할 수 있는 닉네임입니다.', value: trimmed };
+      }
+
+      // 원격 검사까지 포함한 비동기 검증
+      function validateAsync(nick, opts) {
+        var r = validate(nick, opts);
+        if (!r.ok) return Promise.resolve(r);
+        return api.remoteTaken(r.value).then(function (dup) {
+          if (dup) return { ok: false, code: 'duplicate_remote', msg: '다른 기기에서 이미 사용 중인 닉네임입니다.' };
+          return r;
+        }).catch(function () { return r; });
+      }
+
+      var api = {
+        POOL: POOL,
+        BANNED_WORDS: BANNED_WORDS,
+        normalizeText: normalizeText,
+        checkProfanity: checkProfanity,
+        generate: generate,
+        validate: validate,
+        validateAsync: validateAsync,
+        localTakenSet: localTakenSet,
+        remoteTaken: remoteTaken,
+        MAX_LEN: MAX_LEN
+      };
+      return api;
+    })();
+
     const STORAGE_KEYS = {
       USERS: "gashu_registered_users_v1",
       SESSION: "gashu_auth_session_v1",
       RECENT_NICK: "gashu_recent_nickname_v1",
       PENDING_SECRET: "gashu_pending_otp_secrets_v1"
     };
-    const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24시간
+    const SESSION_TTL_MS = 60 * 60 * 1000; // 1시간 (gashu_auth_session_v1 만료 기준)
 
     // DOM 요소
     const authView = document.getElementById("authView");
@@ -528,7 +840,7 @@
     }
 
     /**
-     * 3. 사용자 저장소 및 24시간 세션 유지
+     * 3. 사용자 저장소 및 1시간 세션 유지
      */
     function getRegisteredUsers() {
       try {
@@ -677,16 +989,77 @@
       otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
     });
 
+    /* ---- 닉네임 생성·실시간 검사 ------------------------------------ */
+    const nickCheckMsgEl = document.getElementById("nickCheckMsg");
+    const nickSuggestBox = document.getElementById("nickSuggestBox");
+    const btnGenNickname = document.getElementById("btnGenNickname");
+
+    function renderNickCheck(nick) {
+      if (!nickCheckMsgEl) return null;
+      const v = GASHU_NICK.validate(nick);
+      if (!String(nick || "").trim()) {
+        nickCheckMsgEl.textContent = "";
+        nickCheckMsgEl.className = "nick-check-msg";
+        return v;
+      }
+      nickCheckMsgEl.textContent = v.msg;
+      nickCheckMsgEl.className = "nick-check-msg " + (v.ok ? "is-ok" : "is-bad");
+      return v;
+    }
+
+    // 생성 버튼: 후보 5개를 만들어 칩으로 보여주고, 고르면 입력 필드에 채운다.
+    // 채운 뒤에도 입력 필드에서 타이핑으로 수정·삭제할 수 있다.
+    function renderNickSuggestions() {
+      if (!nickSuggestBox) return;
+      // 감성 구분 없이 전체 단어 풀에서 무작위로 뽑는다
+      const mode = "all";
+      const picked = [];
+      for (let i = 0; i < 5; i++) {
+        const r = GASHU_NICK.generate({ mode: mode, exclude: picked });
+        // 이미 쓰이는 닉네임은 후보에서 뺀다
+        if (GASHU_NICK.validate(r.name).code === "duplicate") { i--; continue; }
+        if (picked.indexOf(r.name) >= 0) { i--; continue; }
+        picked.push(r.name);
+      }
+      nickSuggestBox.innerHTML = "";
+      picked.forEach(function (name) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "nick-chip";
+        chip.textContent = name;
+        chip.addEventListener("click", function () {
+          nicknameInput.value = name;
+          nickSuggestBox.querySelectorAll(".nick-chip").forEach(function (c) { c.classList.remove("is-picked"); });
+          chip.classList.add("is-picked");
+          renderNickCheck(name);
+          nicknameInput.focus();
+          // 커서를 끝으로 보내 바로 수정할 수 있게 한다
+          try { nicknameInput.setSelectionRange(name.length, name.length); } catch (_) {}
+        });
+        nickSuggestBox.appendChild(chip);
+      });
+      nickSuggestBox.classList.remove("hidden");
+    }
+
+    if (btnGenNickname) btnGenNickname.addEventListener("click", renderNickSuggestions);
+    nicknameInput.addEventListener("input", function () {
+      renderNickCheck(nicknameInput.value);
+      if (step1Error) step1Error.textContent = "";
+    });
+
     stepNicknameForm.addEventListener("submit", (e) => {
       e.preventDefault();
-      const raw = nicknameInput.value;
-      const trimmed = raw.trim();
-
-      if (!trimmed || raw.startsWith(" ") || trimmed.length > 20) {
-        step1Error.textContent = "닉네임은 앞 공백 없이 1~20자로 입력해주세요.";
-        return;
+      step1Error.textContent = "";
+      const v = GASHU_NICK.validate(nicknameInput.value);
+      if (!v.ok) {
+        // 중복은 "이미 등록된 계정으로 로그인" 흐름이므로 통과시킨다.
+        if (v.code !== "duplicate") {
+          step1Error.textContent = v.msg;
+          renderNickCheck(nicknameInput.value);
+          return;
+        }
       }
-
+      const trimmed = String(nicknameInput.value).trim();
       const users = getRegisteredUsers();
       showAuthStep(trimmed, users[trimmed] || null);
     });
@@ -703,6 +1076,14 @@
       const otp = otpInput.value.trim();
 
       if (!isRegistered) {
+        // 신규 계정 생성 시점의 최종 중복 검사.
+        // 등록 목록에는 없지만 워크스페이스가 이미 존재하는 닉네임을 여기서 막는다.
+        const dupCheck = GASHU_NICK.validate(nickname);
+        if (!dupCheck.ok && (dupCheck.code === "duplicate" || dupCheck.code === "reserved" || dupCheck.code === "banned")) {
+          step2Error.textContent = dupCheck.msg + " 다른 닉네임으로 변경해 주세요.";
+          return;
+        }
+
         const password = passwordInput.value;
         const hint = hintInput.value.trim();
 
