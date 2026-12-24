@@ -471,7 +471,7 @@
     .btn-accent { background: var(--c-plum); color: #ffffff; }
     .btn-outline { background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--c-forest) 16%, transparent); color: #111315; font-weight: 800; }
     .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 15px; }
-    .container { width: 100%; max-width: 960px; margin: 0 auto; padding: 0; min-height: 100vh; background: var(--bg); }
+    .container { width: 100%; max-width: 960px; margin: 0 auto; padding: 0; min-height: 100dvh; background: var(--bg); }
     .chip-tabs {
       display: flex; gap: 6px; overflow-x: auto; padding: 8px 16px; margin-bottom: 10px;
       scrollbar-width: none; position: relative; z-index: 25; background: var(--surface);
@@ -499,6 +499,13 @@
     @media (max-width: 768px) {
       #workspaceChipTabs.chip-tabs {
         display: none !important;
+      }
+      /* 모바일 상단바 깜빡임(레이아웃 점프) 방지: sticky 대신 fixed 유지 */
+      .topbar.is-sticky-visible {
+        position: fixed;
+        left: 0;
+        right: 0;
+        z-index: 45;
       }
     }
     .chip-tabs::-webkit-scrollbar { display: none; }
@@ -772,7 +779,7 @@
       border-radius: 15px; padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px;
       position: relative; z-index: 1;
     }
-    .tab-section { background: var(--surface); min-height: 100vh; }
+    .tab-section { background: var(--surface); min-height: 100dvh; }
     .tab-section > .card { margin-left: 16px; margin-right: 16px; }
     .tab-section > .card:last-child {
       margin-bottom: 0;
