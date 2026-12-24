@@ -917,11 +917,22 @@
       const recent = localStorage.getItem(STORAGE_KEYS.RECENT_NICK);
       if (recent) {
         nicknameInput.value = recent;
-        recentBadge.classList.remove("hidden");
-      } else {
-        recentBadge.classList.add("hidden");
       }
+      syncRecentBadge();
       nicknameInput.focus();
+    }
+
+    // "최근 로그인한 계정" 배지는 입력값이 최근 로그인한 등록 계정과 정확히 같을 때만 보인다.
+    // 닉네임을 새로 입력하거나 생성하면 가입으로 간주하므로 배지를 숨긴다.
+    function syncRecentBadge() {
+      if (!recentBadge) return;
+      let recent = "";
+      try { recent = localStorage.getItem(STORAGE_KEYS.RECENT_NICK) || ""; } catch (_) {}
+      const cur = String(nicknameInput.value || "").trim();
+      let registered = false;
+      try { registered = !!getRegisteredUsers()[cur]; } catch (_) {}
+      const show = !!recent && cur === recent && registered;
+      recentBadge.classList.toggle("hidden", !show);
     }
 
     function showAuthStep(nickname, userRecord) {
@@ -1002,6 +1013,13 @@
         nickCheckMsgEl.className = "nick-check-msg";
         return v;
       }
+      let isRegisteredNick = false;
+      try { isRegisteredNick = !!getRegisteredUsers()[String(nick || "").trim()]; } catch (_) {}
+      if (v.code === "duplicate" && isRegisteredNick) {
+        nickCheckMsgEl.textContent = "등록된 계정입니다. 다음을 누르면 로그인으로 이어집니다.";
+        nickCheckMsgEl.className = "nick-check-msg is-ok";
+        return v;
+      }
       nickCheckMsgEl.textContent = v.msg;
       nickCheckMsgEl.className = "nick-check-msg " + (v.ok ? "is-ok" : "is-bad");
       return v;
@@ -1032,6 +1050,7 @@
           nickSuggestBox.querySelectorAll(".nick-chip").forEach(function (c) { c.classList.remove("is-picked"); });
           chip.classList.add("is-picked");
           renderNickCheck(name);
+          syncRecentBadge();
           nicknameInput.focus();
           // 커서를 끝으로 보내 바로 수정할 수 있게 한다
           try { nicknameInput.setSelectionRange(name.length, name.length); } catch (_) {}
@@ -1044,6 +1063,7 @@
     if (btnGenNickname) btnGenNickname.addEventListener("click", renderNickSuggestions);
     nicknameInput.addEventListener("input", function () {
       renderNickCheck(nicknameInput.value);
+      syncRecentBadge();
       if (step1Error) step1Error.textContent = "";
     });
 
@@ -1052,8 +1072,11 @@
       step1Error.textContent = "";
       const v = GASHU_NICK.validate(nicknameInput.value);
       if (!v.ok) {
-        // 중복은 "이미 등록된 계정으로 로그인" 흐름이므로 통과시킨다.
-        if (v.code !== "duplicate") {
+        // 등록된 계정과 같은 닉네임이면 로그인 흐름이므로 통과시킨다.
+        // 등록 계정은 아닌데 워크스페이스가 이미 있는 닉네임이면 가입을 막는다.
+        let isRegisteredNick = false;
+        try { isRegisteredNick = !!getRegisteredUsers()[String(nicknameInput.value || "").trim()]; } catch (_) {}
+        if (!(v.code === "duplicate" && isRegisteredNick)) {
           step1Error.textContent = v.msg;
           renderNickCheck(nicknameInput.value);
           return;
