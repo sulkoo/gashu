@@ -826,6 +826,18 @@
       background: var(--surface-2); border: 1px solid var(--border); flex-shrink: 0;
     }
     .place-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    /* 일정 장소 썸네일: 유형 아이콘 + (구글 지도 링크가 있으면) 축소 지도 */
+    .place-thumb.is-typed { position: relative; display: flex; align-items: center; justify-content: center; border: 0; }
+    .place-thumb.is-typed .place-thumb-icon { font-size: 26px; color: #ffffff; }
+    .place-thumb.is-typed iframe {
+      position: absolute; top: 0; left: 0; width: 232px; height: 232px; border: 0;
+      transform: scale(0.25); transform-origin: top left; pointer-events: none; background: transparent;
+    }
+    .it-type-pill {
+      display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px;
+      font-size: 10px; font-weight: 800; color: #ffffff; vertical-align: middle;
+    }
+    .it-type-pill .material-symbols-outlined { font-size: 12px; }
     .hscroll-row {
       display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px;
       scrollbar-width: none; -ms-overflow-style: none;
@@ -1360,6 +1372,7 @@
               
               <span id="wsMapPill" class="pill pill-lime"></span>
               <span id="wsTripName" class="ws-hero-sub" style="font-size:12px; font-weight:800;"></span>
+              <span id="wsNickTag" class="ws-hero-sub" style="font-size:11px; font-weight:700; opacity:0.9; overflow-wrap:anywhere;" data-nick-tpl="· {nick}님의 여행"></span>
             </div>
             <div id="wsTodayBig" class="hero-date">11.23 (월)</div>
             <div id="wsPeriodText" class="ws-hero-sub" style="font-size:12px; margin-top:3px;"></div>
@@ -1492,8 +1505,8 @@
             <button type="button" class="btn btn-sm hidden" id="btnBackToActiveTrip" style="background:rgba(255,255,255,0.92); color:var(--c-forest);"><span>선택된 여행으로</span></button>
           </div>
           <div style="margin-top:16px;">
-            <div style="font-size:12px; font-weight:700; color:var(--c-hero-sub);">어디로 떠나실 건가요?</div>
-            <div style="font-size:25px; font-weight:800; line-height:1.25; margin-top:2px;">나만의 여행 워크스페이스</div>
+            <div style="font-size:12px; font-weight:700; color:var(--c-hero-sub); overflow-wrap:anywhere;" data-nick-tpl="{nick}님, 어디로 떠나실 건가요?">어디로 떠나실 건가요?</div>
+            <div style="font-size:25px; font-weight:800; line-height:1.25; margin-top:2px; overflow-wrap:anywhere; word-break:keep-all;" data-nick-tpl="{nick}님의 여행 워크스페이스">나만의 여행 워크스페이스</div>
             <div style="font-size:11px; opacity:0.92; margin-top:4px;">여행 카드나 제목을 눌러 열거나, [설정]에서 날짜·제목·나라·지역·테마를 수정하세요.</div>
           </div>
         </div>
@@ -1626,6 +1639,91 @@
     </div>
 
     
+    <div id="cbEditSheetModal" class="fx-sheet-modal hidden" role="dialog" aria-modal="true" aria-label="체크 항목 수정" style="z-index:88;">
+      <div class="fx-sheet-card">
+        <div class="sheet-handle"></div>
+        <div class="card-head" style="margin-bottom:10px;">
+          <div class="card-title"><span>체크 항목 수정</span></div>
+          <button type="button" class="btn btn-outline btn-sm" id="btnCloseCbEditSheet" aria-label="닫기" title="닫기"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div class="cb-setup-box" style="margin-bottom:0;">
+          <div id="editCbKindLabel" style="font-size:11px; font-weight:800; color:var(--c-plum);"></div>
+          <div class="cb-row-2">
+            <input id="editCbCatIn" class="input" placeholder="분류 (예: 여권·면허·렌트)" />
+            <input id="editCbTitleIn" class="input" placeholder="제목/내용 입력" />
+          </div>
+          <div class="cb-row-2">
+            <div class="cb-date-wrap is-empty" id="editCbDueWrap">
+              <span class="cb-date-ph">마감일 선택 (YYYY-MM-DD)</span>
+              <input id="editCbDueIn" type="date" class="input" aria-label="수정 마감일 선택" />
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; font-size:11px; color:var(--text-muted); padding:0 6px;">
+              <button type="button" class="btn btn-outline btn-sm" id="btnClearEditCbDue">마감일 지우기</button>
+            </div>
+          </div>
+          <div id="editCbTipRow" class="hidden">
+            <input id="editCbTipUrlIn" class="input" type="url" placeholder="유튜브/블로그 링크 (https://...)" />
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+            <button type="button" class="btn btn-outline" id="btnCancelCbEditSheet">취소</button>
+            <button type="button" class="btn btn-primary" id="btnSaveCbEditSheet"><span>수정 저장</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="billEditSheetModal" class="fx-sheet-modal hidden" role="dialog" aria-modal="true" aria-label="지출 내역 수정" style="z-index:88;">
+      <div class="fx-sheet-card">
+        <div class="sheet-handle"></div>
+        <div class="card-head" style="margin-bottom:10px;">
+          <div class="card-title"><span>지출 내역 수정</span></div>
+          <button type="button" class="btn btn-outline btn-sm" id="btnCloseBillEditSheet" aria-label="닫기" title="닫기"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div class="cb-setup-box" style="margin-bottom:0;">
+          <div class="cb-row-2">
+            <div class="cb-date-wrap is-empty" id="editBillDateWrap">
+              <span class="cb-date-ph">지출 날짜</span>
+              <input id="editBillDateIn" type="date" class="input" aria-label="수정 지출 날짜 선택" />
+            </div>
+            <select id="editBillCatIn" class="input" aria-label="지출 카테고리">
+              <option value="식비·맛집">식비·맛집</option>
+              <option value="항공·숙소">항공·숙소</option>
+              <option value="교통·렌트·주유">교통·렌트·주유</option>
+              <option value="액티비티·투어">액티비티·투어</option>
+              <option value="쇼핑·기념품">쇼핑·기념품</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="cb-row-2">
+            <input id="editBillMerchantIn" class="input" placeholder="항목 / 가맹점명" />
+            <select id="editBillCardIn" class="input" aria-label="결제 수단">
+              <option value="현금">현금</option>
+              <option value="체크카드">체크카드</option>
+              <option value="국민카드">카드 · 국민</option>
+              <option value="현대카드">카드 · 현대</option>
+              <option value="삼성카드">카드 · 삼성</option>
+              <option value="롯데카드">카드 · 롯데</option>
+              <option value="트래블카드">트래블카드</option>
+            </select>
+          </div>
+          <div class="cb-row-2">
+            <select id="editBillStatusIn" class="input" aria-label="정산 상태">
+              <option value="billed">청구 확정</option>
+              <option value="pending_hold">가승인·홀드</option>
+              <option value="released">해제·취소</option>
+              <option value="disputed">확인 필요</option>
+            </select>
+            <input id="editBillKrwIn" type="number" min="0" class="input" placeholder="원화 금액 (KRW)" />
+          </div>
+          <input id="editBillMemoIn" class="input" placeholder="메모 (상세 내역)" />
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+            <button type="button" class="btn btn-outline" id="btnCancelBillEditSheet">취소</button>
+            <button type="button" class="btn btn-primary" id="btnSaveBillEditSheet"><span>수정 저장</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="itEditSheetModal" class="fx-sheet-modal hidden" role="dialog" aria-modal="true" aria-label="세부 일정 수정" style="z-index:88;">
       <div class="fx-sheet-card">
         <div class="sheet-handle"></div>
@@ -1647,6 +1745,18 @@
           <div class="cb-row-2">
             <input id="editItTimeIn" type="time" value="10:00" class="input" aria-label="수정 시간 선택" />
             <input id="editItPlaceIn" class="input" placeholder="장소명 (예: 요가, 러닝, 수영, 한라산)" />
+          </div>
+          <div class="cb-row-2">
+            <select id="editItTypeIn" class="input" aria-label="수정 장소 유형 선택">
+                <option value="sight">관광·명소</option>
+                <option value="food">맛집·카페</option>
+                <option value="stay">숙소</option>
+                <option value="move">교통·이동</option>
+                <option value="shop">쇼핑</option>
+                <option value="activity">액티비티</option>
+                <option value="etc">기타</option>
+            </select>
+            <input id="editItMapUrlIn" class="input" type="url" inputmode="url" placeholder="구글/네이버 지도 링크 (선택)" aria-label="수정 지도 링크" />
           </div>
           <input id="editItNoteIn" class="input" placeholder="메모 (동선·예약·준비 메모)" />
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
@@ -1673,7 +1783,7 @@
 
     <section id="sec-checkboard" class="tab-section hidden">
       <div class="subpage-top-banner">
-        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub);">사전 준비 · 루틴</div>
+        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub); overflow-wrap:anywhere;" data-nick-tpl="{nick}님의 사전 준비 · 루틴">사전 준비 · 루틴</div>
         <div style="font-size:21px; font-weight:800; line-height:1.25; margin-top:2px;">체크 보드</div>
         <div style="font-size:11px; opacity:0.9; margin-top:3px;">할 일·준비물·주의사항·팁을 한곳에서 체크하세요.</div>
       </div>
@@ -1791,7 +1901,7 @@
 
     <section id="sec-itinerary" class="tab-section hidden">
       <div class="subpage-top-banner">
-        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub);">동선 · 기상 · 맵</div>
+        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub); overflow-wrap:anywhere;" data-nick-tpl="{nick}님의 동선 · 기상 · 맵">동선 · 기상 · 맵</div>
         <div style="font-size:21px; font-weight:800; line-height:1.25; margin-top:2px;">일정 · 날씨 · 지도</div>
         <div style="font-size:11px; opacity:0.9; margin-top:3px;">일차별 일정, 기후 케이스, 지도 미리보기를 확인하세요.</div>
       </div>
@@ -1846,6 +1956,18 @@
             <div class="cb-row-2">
               <input id="itTime" type="time" value="10:00" class="input" aria-label="시간 선택" />
               <input id="itPlace" class="input" placeholder="장소명 (예: 요가, 러닝, 수영, 한라산)" />
+            </div>
+            <div class="cb-row-2">
+              <select id="itType" class="input" aria-label="장소 유형 선택">
+                <option value="sight">관광·명소</option>
+                <option value="food">맛집·카페</option>
+                <option value="stay">숙소</option>
+                <option value="move">교통·이동</option>
+                <option value="shop">쇼핑</option>
+                <option value="activity">액티비티</option>
+                <option value="etc">기타</option>
+              </select>
+              <input id="itMapUrl" class="input" type="url" inputmode="url" placeholder="구글/네이버 지도 링크 (선택)" aria-label="지도 링크" />
             </div>
             <input id="itNote" class="input" placeholder="메모 (동선·예약·준비 메모)" />
             <button type="button" class="btn btn-primary" id="btnAddIt" style="width:100%; height:42px; font-size:13px;">
@@ -1925,7 +2047,7 @@
 
     <section id="sec-ledger" class="tab-section hidden">
       <div class="subpage-top-banner">
-        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub);">지출 · 환율 · 정산</div>
+        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub); overflow-wrap:anywhere;" data-nick-tpl="{nick}님의 지출 · 환율 · 정산">지출 · 환율 · 정산</div>
         <div style="font-size:21px; font-weight:800; line-height:1.25; margin-top:2px;">가계부</div>
         <div style="font-size:11px; opacity:0.9; margin-top:3px;">청구 확정 지출과 가승인 홀드, 세금·팁 환율을 계산하세요.</div>
       </div>
@@ -1993,7 +2115,7 @@
 
     <section id="sec-travelog" class="tab-section hidden">
       <div class="subpage-top-banner">
-        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub);">여행 다이어리 · 사진</div>
+        <div style="font-size:11px; font-weight:700; color:var(--c-hero-sub); overflow-wrap:anywhere;" data-nick-tpl="{nick}님의 여행 다이어리 · 사진">여행 다이어리 · 사진</div>
         <div style="font-size:21px; font-weight:800; line-height:1.25; margin-top:2px;">기록로그</div>
         <div style="font-size:11px; opacity:0.9; margin-top:3px;">일자별 여행 기록과 사진을 남기고 모아보세요.</div>
       </div>
@@ -2018,13 +2140,28 @@
     <div class="fx-sheet-card" style="width:100%; max-width:680px; max-height:88vh; overflow-y:auto;">
       <div class="sheet-handle"></div>
       <div class="card-head" style="margin-bottom:12px;">
-        <div class="card-title"><span>환경설정</span></div>
+        <div class="card-title"><span data-nick-tpl="환경설정 · {nick}님">환경설정</span></div>
         <button type="button" class="btn btn-outline btn-sm" id="btnCloseSettingsPopup" aria-label="닫기" title="닫기"><span class="material-symbols-outlined">close</span></button>
       </div>
 
       <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:15px; padding:12px; margin-bottom:10px;">
         <div style="font-size:13px; font-weight:800; margin-bottom:8px; display:flex; align-items:center; gap:4px;"><span>컬러시스템 선택</span></div>
         <div class="theme-swatch-row" id="hubThemeSwatches"></div>
+      </div>
+
+      <div id="myNickCard" style="background:var(--surface-2); border:1px solid var(--border); border-radius:15px; padding:12px; margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+          <span style="font-size:13px; font-weight:800;">닉네임 바꾸기</span>
+          <span id="myNickCurrentBadge" class="pill pill-lime">미설정</span>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+          <input id="myNickInput" class="input" type="text" maxlength="20" placeholder="새 닉네임 (최대 20자)" style="flex:1; min-width:150px;" />
+          <button type="button" class="btn btn-outline btn-sm" id="btnMyNickGen" style="flex:0 0 auto;"><span>자동 생성</span> <span id="myNickGenCount" style="font-weight:700; opacity:0.8;">5/5</span></button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnMyNickSave" style="flex:0 0 auto;"><span id="myNickSaveLabel">저장</span></button>
+        </div>
+        <div id="myNickSuggest" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;"></div>
+        <div id="myNickMsg" style="font-size:11px; font-weight:700; min-height:15px;"></div>
+        <div id="myNickPolicy" style="font-size:11px; color:var(--text-muted); margin-top:2px;"></div>
       </div>
 
       <details class="settings-acc" style="background:var(--surface-2); border:1px solid var(--border); border-radius:15px; padding:11px 12px; margin-bottom:10px;">
@@ -2037,17 +2174,6 @@
         </summary>
         <div style="margin-top:10px; padding-top:8px; border-top:1px dashed color-mix(in srgb, var(--c-forest) 16%, transparent);">
           <div id="settingsProfileDetail" style="font-size:11px; color:var(--text-muted); margin-bottom:8px;"></div>
-
-          <div style="background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px; margin-bottom:10px;">
-            <div style="font-size:12px; font-weight:800; margin-bottom:6px;">닉네임 수정</div>
-            <div style="display:flex; gap:6px; margin-bottom:6px;">
-              <input id="myNickInput" class="input" type="text" maxlength="20" placeholder="닉네임 (최대 20자)" style="flex:1; min-width:0;" />
-              <button type="button" class="btn btn-outline btn-sm" id="btnMyNickGen" style="flex:0 0 auto;"><span>생성</span></button>
-              <button type="button" class="btn btn-primary btn-sm" id="btnMyNickSave" style="flex:0 0 auto;"><span>저장</span></button>
-            </div>
-            <div id="myNickSuggest" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:6px;"></div>
-            <div id="myNickMsg" style="font-size:11px; font-weight:700; min-height:15px;"></div>
-          </div>
 
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" id="btnResetOpeningOtpSession"><span>OTP 세션 초기화</span></button>
@@ -2096,6 +2222,7 @@
             <button type="button" class="btn btn-outline btn-sm" id="btnClearSettingsGemKey" style="color:var(--c-plum);"><span>삭제</span></button>
           </div>
           <div id="settingsGemKeyStatus" style="font-size:11px; font-weight:700; color:var(--c-forest); margin-top:6px;">저장 상태 확인 중...</div>
+          <div id="ownerLockNoticeGem" class="hidden" style="font-size:11px; font-weight:700; color:var(--c-plum); margin-top:6px;">API 키는 관리자 계정에서만 등록·수정할 수 있습니다.</div>
         </div>
       </details>
 
@@ -2125,6 +2252,7 @@
           <p style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">
             저장소: <code>sulkoo/gashu</code> · 허브 페이지: <a href="https://sulkoo.github.io/gashu/trip.html" target="_blank" rel="noopener" style="color:var(--c-forest); font-weight:800; text-decoration:underline;">https://sulkoo.github.io/gashu/trip.html</a> · 상태 파일: <code>data/state.json</code>
           </p>
+          <div id="ownerLockNoticeGh" class="hidden" style="font-size:11px; font-weight:700; color:var(--c-plum); margin-bottom:8px;">저장소·토큰은 관리자 계정에서만 등록·수정할 수 있습니다.</div>
           <div class="form-grid" style="margin-bottom:8px;">
             <input id="ghRepoFullIn" class="input" placeholder="저장소 (기본: sulkoo/gashu)" />
             <input id="ghPatTokenIn" type="password" class="input" placeholder="GitHub Token (Contents 읽기/쓰기 권한 필요)" />
@@ -2728,6 +2856,86 @@
         }).catch(function () { return r; });
       }
 
+      /* ---- 변경 정책 --------------------------------------------------
+       * - 자동 생성은 5회까지
+       *     가입 화면: 기기 기준으로 세고, 가입이 끝나면 초기화
+       *     닉네임 변경: 계정 기준으로 세고, 변경을 저장하면 초기화
+       * - 가입 직후 첫 변경은 바로 가능
+       * - 한 번 변경하면 30일간 유지
+       * 브라우저 저장소 기준이라 다른 기기와는 공유되지 않는다.
+       * ------------------------------------------------------------------ */
+      var GEN_LIMIT = 5;
+      var CHANGE_LOCK_DAYS = 30;
+      var CHANGE_LOCK_MS = CHANGE_LOCK_DAYS * 24 * 60 * 60 * 1000;
+      var POLICY_KEY = 'gashu_nick_policy_v1';
+      var SIGNUP_GEN_KEY = 'gashu_signup_gen_used_v1';
+
+      function readPolicy() {
+        try { return JSON.parse(localStorage.getItem(POLICY_KEY) || '{}') || {}; } catch (e) { return {}; }
+      }
+      function writePolicy(p) {
+        try { localStorage.setItem(POLICY_KEY, JSON.stringify(p)); } catch (e) {}
+      }
+      function policyOf(nick) {
+        var rec = readPolicy()[normalizeText(nick)];
+        return rec && typeof rec === 'object' ? rec : {};
+      }
+      function formatYmd(ms) {
+        var d = new Date(ms);
+        function p(n) { return String(n).padStart(2, '0'); }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+      }
+      // 변경 잠금 상태: { locked, until, untilText, remainDays }
+      function changeStatus(nick) {
+        var at = Number(policyOf(nick).changedAt || 0);
+        if (!at) return { locked: false, until: 0, untilText: '', remainDays: 0 };
+        var until = at + CHANGE_LOCK_MS;
+        var now = Date.now();
+        var locked = now < until;
+        return {
+          locked: locked,
+          until: until,
+          untilText: formatYmd(until),
+          remainDays: locked ? Math.ceil((until - now) / 86400000) : 0
+        };
+      }
+      function genRemaining(nick) {
+        return Math.max(0, GEN_LIMIT - Number(policyOf(nick).genUsed || 0));
+      }
+      function consumeGen(nick) {
+        var key = normalizeText(nick);
+        if (!key) return 0;
+        var all = readPolicy();
+        var rec = all[key] && typeof all[key] === 'object' ? all[key] : {};
+        rec.genUsed = Math.min(GEN_LIMIT, Number(rec.genUsed || 0) + 1);
+        all[key] = rec;
+        writePolicy(all);
+        return Math.max(0, GEN_LIMIT - rec.genUsed);
+      }
+      // 변경 저장 시: 이전 닉네임 기록을 지우고 새 닉네임에 변경 시각을 남긴다
+      function markChanged(oldNick, newNick) {
+        var all = readPolicy();
+        var oldKey = normalizeText(oldNick);
+        if (oldKey) delete all[oldKey];
+        all[normalizeText(newNick)] = { changedAt: Date.now(), genUsed: 0 };
+        writePolicy(all);
+      }
+      function signupGenRemaining() {
+        var used = 0;
+        try { used = Number(localStorage.getItem(SIGNUP_GEN_KEY) || 0) || 0; } catch (e) {}
+        return Math.max(0, GEN_LIMIT - used);
+      }
+      function consumeSignupGen() {
+        var used = 0;
+        try { used = Number(localStorage.getItem(SIGNUP_GEN_KEY) || 0) || 0; } catch (e) {}
+        used = Math.min(GEN_LIMIT, used + 1);
+        try { localStorage.setItem(SIGNUP_GEN_KEY, String(used)); } catch (e) {}
+        return Math.max(0, GEN_LIMIT - used);
+      }
+      function resetSignupGen() {
+        try { localStorage.removeItem(SIGNUP_GEN_KEY); } catch (e) {}
+      }
+
       var api = {
         POOL: POOL,
         BANNED_WORDS: BANNED_WORDS,
@@ -2738,7 +2946,17 @@
         validateAsync: validateAsync,
         localTakenSet: localTakenSet,
         remoteTaken: remoteTaken,
-        MAX_LEN: MAX_LEN
+        MAX_LEN: MAX_LEN,
+        GEN_LIMIT: GEN_LIMIT,
+        CHANGE_LOCK_DAYS: CHANGE_LOCK_DAYS,
+        changeStatus: changeStatus,
+        genRemaining: genRemaining,
+        consumeGen: consumeGen,
+        markChanged: markChanged,
+        signupGenRemaining: signupGenRemaining,
+        consumeSignupGen: consumeSignupGen,
+        resetSignupGen: resetSignupGen,
+        formatYmd: formatYmd
       };
       return api;
     })();
@@ -3522,6 +3740,55 @@
       }
 
       var state = loadState();
+
+      /* 저장된 연동 정보 보존.
+       * 예전 저장본에는 Gemini 키와 GitHub 토큰이 state 안에 들어 있었다.
+       * 이제 state 를 저장·동기화할 때는 두 값을 빼므로(공개 유출 방지),
+       * 다음 저장으로 사라지기 전에 기기 전용 보관소로 먼저 옮겨 둔다.
+       *   Gemini 키      → localStorage 'gashu_gemini_key'
+       *   GitHub 저장소·토큰 → localStorage 'gashu_github_sync_v98'
+       * 이 두 항목은 소스(index.html, trip.html)를 새로 배포해도 지워지지 않는다. */
+      (function preserveDeviceSecretsFromLegacyState() {
+        var GH_KEY = 'gashu_github_sync_v98';
+        function readGh() {
+          try { return JSON.parse(localStorage.getItem(GH_KEY) || '{}') || {}; } catch (e) { return {}; }
+        }
+        function harvest(obj) {
+          if (!obj || typeof obj !== 'object') return;
+          try {
+            if (obj.geminiApiKey && !(localStorage.getItem(KEY_GEM) || '').trim()) {
+              localStorage.setItem(KEY_GEM, String(obj.geminiApiKey).trim());
+            }
+          } catch (e) {}
+          try {
+            var legacy = obj.syncedGhConfig;
+            if (legacy && typeof legacy === 'object' && (legacy.token || legacy.repo)) {
+              var cur = readGh();
+              var merged = {
+                repo: String(cur.repo || legacy.repo || 'sulkoo/gashu').trim(),
+                token: String(cur.token || legacy.token || '').trim()
+              };
+              if (merged.repo !== String(cur.repo || '') || merged.token !== String(cur.token || '')) {
+                localStorage.setItem(GH_KEY, JSON.stringify(merged));
+              }
+            }
+          } catch (e) {}
+        }
+        harvest(state);
+        // 계정별 저장본에만 남아 있는 경우까지 확인한다(키가 아직 없는 때에만)
+        try {
+          var needGem = !(localStorage.getItem(KEY_GEM) || '').trim();
+          var needTok = !String(readGh().token || '').trim();
+          if (needGem || needTok) {
+            for (var i = 0; i < localStorage.length; i++) {
+              var k = localStorage.key(i);
+              if (!k || k.indexOf(KEY_STATE + '::') !== 0) continue;
+              try { harvest(window.decryptStatePayload(localStorage.getItem(k))); } catch (e) {}
+            }
+          }
+        } catch (e) {}
+      })();
+
       window.__gashuApplyAccountState = function (nextSt) {
         if (!nextSt || typeof nextSt !== 'object') return;
         if (!nextSt.hubTheme && state && state.hubTheme) nextSt.hubTheme = state.hubTheme;
@@ -3739,8 +4006,12 @@
         var t = activeTrip();
         var titleEl = document.getElementById('topHeaderTitle');
         var subEl = document.getElementById('topMetaSub');
+        if (typeof applyNicknameToScreens === 'function') applyNicknameToScreens();
+        if (typeof applyOwnerLockToSettings === 'function') applyOwnerLockToSettings();
         if (!t || currentTab === 'hub') {
-          if (titleEl) titleEl.textContent = '나만의 여행 워크스페이스';
+          if (titleEl) titleEl.textContent = (typeof nickText === 'function')
+            ? nickText('{nick}님의 여행 워크스페이스', '나만의 여행 워크스페이스')
+            : '나만의 여행 워크스페이스';
           if (subEl) subEl.textContent = '';
           return;
         }
@@ -3930,13 +4201,10 @@
             var left = document.createElement('div');
             left.style.cssText = 'display:flex; align-items:center; gap:10px; flex:1; min-width:0;';
 
-            var thumbWrap = document.createElement('div');
-            thumbWrap.className = 'place-thumb';
-            var img = document.createElement('img');
-            img.src = p.thumb || defThumb;
-            img.alt = p.place;
-            img.loading = 'lazy';
-            thumbWrap.appendChild(img);
+            // 대시보드는 저장할 때마다 다시 그려지므로 지도는 띄우지 않고 유형 아이콘만 쓴다
+            var thumbWrap = (typeof buildPlaceThumb === 'function')
+              ? buildPlaceThumb(p, { noMap: true })
+              : document.createElement('div');
 
             var info = document.createElement('div');
             info.style.minWidth = '0';
@@ -4215,21 +4483,9 @@
             editBtn.style.cssText = 'padding:3px 7px; font-size:10.5px;';
             editBtn.textContent = '수정';
             editBtn.addEventListener('click', function () {
-              var nextTitle = prompt('항목 내용을 수정하세요:', c.title || '');
-              if (nextTitle === null) return;
-              var trimmed = nextTitle.trim();
-              if (!trimmed) { toast('내용을 입력해 주세요'); return; }
-              var nextCat = prompt('분류를 수정하세요:', c.cat || '');
-              if (nextCat === null) return;
-              var nextDue = prompt('마감일(YYYY-MM-DD, 없으면 빈칸):', c.dueDate || '');
-              if (nextDue === null) return;
-              var nextUrl = (c.kind === 'tip') ? prompt('팁 링크 URL:', c.tipUrl || '') : (c.tipUrl || '');
-              if (nextUrl === null) return;
-              c.title = trimmed;
-              c.cat = nextCat.trim() || c.cat || '일반';
-              c.dueDate = nextDue.trim();
-              if (c.kind === 'tip') c.tipUrl = nextUrl.trim();
-              saveState('체크 항목 수정됨');
+              if (typeof window.openChecklistEditBottomSheet === 'function') {
+                window.openChecklistEditBottomSheet(c);
+              }
             });
 
             var del = document.createElement('button');
@@ -4326,11 +4582,9 @@
             chEdit.title = '지도 장소명 수정';
             chEdit.addEventListener('click', function (ev) {
               ev.stopPropagation();
-              var nextPl = prompt('지도 장소명을 수정하세요:', matchedIt.place || '');
-              if (nextPl === null || !nextPl.trim()) return;
-              matchedIt.place = nextPl.trim();
-              saveState('지도 장소 수정됨');
-              renderItMapTab();
+              if (typeof window.openItineraryEditBottomSheet === 'function') {
+                window.openItineraryEditBottomSheet(t, matchedIt);
+              }
             });
             var chDel = document.createElement('button');
             chDel.type = 'button';
@@ -4351,6 +4605,104 @@
         updateMapPreviewFrame(undefined, t.isDomestic ? 'naver' : 'google');
       }
 
+      /* ---- 일정 장소: 유형 · 지도 링크 · 썸네일 ---- */
+      var IT_TYPES = {
+        sight:    { label: '관광·명소', icon: 'attractions',    color: '#2e7d5b' },
+        food:     { label: '맛집·카페', icon: 'restaurant',     color: '#c2571a' },
+        stay:     { label: '숙소',      icon: 'hotel',          color: '#4b5fc1' },
+        move:     { label: '교통·이동', icon: 'directions_car', color: '#5b6b7a' },
+        shop:     { label: '쇼핑',      icon: 'shopping_bag',   color: '#b0357a' },
+        activity: { label: '액티비티',  icon: 'hiking',         color: '#1f7a8c' },
+        etc:      { label: '기타',      icon: 'place',          color: '#6b6b6b' }
+      };
+      function getItType(key) { return IT_TYPES[key] || IT_TYPES.etc; }
+      window.getItType = getItType;
+
+      // 입력한 지도 링크를 검사한다. 구글 지도·네이버 지도 주소만 받는다.
+      // 반환: { ok, url, provider('google'|'naver'|''), msg }
+      function normalizeMapUrl(raw) {
+        var v = String(raw || '').trim();
+        if (!v) return { ok: true, url: '', provider: '', msg: '' };
+        if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+        var u;
+        try { u = new URL(v); } catch (e) { return { ok: false, url: '', provider: '', msg: '지도 링크 형식이 올바르지 않습니다' }; }
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') {
+          return { ok: false, url: '', provider: '', msg: '지도 링크 형식이 올바르지 않습니다' };
+        }
+        var host = u.hostname.toLowerCase();
+        var path = u.pathname || '';
+        var isGoogle = host === 'maps.app.goo.gl' ||
+          (host === 'goo.gl' && path.indexOf('/maps') === 0) ||
+          host.indexOf('maps.google.') === 0 ||
+          (/(^|\.)google\.[a-z.]{2,6}$/.test(host) && path.indexOf('/maps') === 0);
+        var isNaver = host === 'naver.me' || host === 'map.naver.com' || host === 'm.map.naver.com' ||
+          /(^|\.)place\.naver\.com$/.test(host);
+        if (!isGoogle && !isNaver) {
+          return { ok: false, url: '', provider: '', msg: '구글 지도 또는 네이버 지도 링크만 넣을 수 있습니다' };
+        }
+        return { ok: true, url: u.href, provider: isGoogle ? 'google' : 'naver', msg: '' };
+      }
+      window.normalizeMapUrl = normalizeMapUrl;
+
+      // 썸네일에 띄울 구글 지도 검색어. 구글 링크가 있을 때만 만든다.
+      //  - 주소에 장소명이나 좌표가 들어 있으면 그것을 쓴다
+      //  - 단축 링크(maps.app.goo.gl)는 브라우저에서 풀 수 없어 장소명으로 대신한다
+      //  - 네이버 지도는 다른 사이트 안에 띄우는 것을 막아 두어 지도 썸네일을 만들 수 없다
+      function mapEmbedQueryFromItem(it) {
+        if (!it || !it.mapUrl) return '';
+        var chk = normalizeMapUrl(it.mapUrl);
+        if (!chk.ok || chk.provider !== 'google') return '';
+        try {
+          var u = new URL(chk.url);
+          var mPlace = u.pathname.match(/\/maps\/place\/([^/]+)/);
+          if (mPlace && mPlace[1]) {
+            var nm = decodeURIComponent(mPlace[1].replace(/\+/g, ' ')).trim();
+            if (nm) return nm;
+          }
+          var q = u.searchParams.get('q') || u.searchParams.get('query');
+          if (q && q.trim()) return q.trim();
+          var mAt = (u.pathname + u.search).match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+          if (mAt) return mAt[1] + ',' + mAt[2];
+        } catch (e) {}
+        return String(it.place || '').trim();
+      }
+
+      // 썸네일: 유형 아이콘을 바탕으로 깔고, 구글 지도 링크가 있으면 그 위에 축소 지도를 얹는다
+      function buildPlaceThumb(it, opts) {
+        var o = opts || {};
+        var tp = getItType(it && it.type);
+        var wrap = document.createElement('div');
+        wrap.className = 'place-thumb is-typed';
+        wrap.style.background = tp.color;
+        wrap.title = tp.label;
+        var ic = document.createElement('span');
+        ic.className = 'material-symbols-outlined place-thumb-icon';
+        ic.textContent = tp.icon;
+        ic.setAttribute('aria-hidden', 'true');
+        wrap.appendChild(ic);
+        var q = o.noMap ? '' : mapEmbedQueryFromItem(it);
+        if (q) {
+          var fr = document.createElement('iframe');
+          fr.loading = 'lazy';
+          fr.title = (it.place || '장소') + ' 지도';
+          fr.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+          fr.setAttribute('tabindex', '-1');
+          fr.src = 'https://www.google.com/maps?q=' + encodeURIComponent(q) + '&z=15&output=embed';
+          wrap.appendChild(fr);
+        }
+        return wrap;
+      }
+      window.buildPlaceThumb = buildPlaceThumb;
+
+      function openItemMap(it) {
+        var chk = normalizeMapUrl(it && it.mapUrl);
+        if (chk.ok && chk.url) {
+          window.open(chk.url, '_blank', 'noopener');
+          return;
+        }
+        openMap(it.place);
+      }
+
       function renderIt() {
         var t = activeTrip(); if (!t) return;
         document.getElementById('mapRuleTag').textContent = t.isDomestic ? '국내: 네이버→카카오' : '국외: 구글맵';
@@ -4361,20 +4713,52 @@
           box.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">일정 없음</div>';
           return;
         }
-        var defThumb = getDefaultPlaceThumb(t);
         sorted.forEach(function (i) {
+          var tp = getItType(i.type);
+          var linkChk = normalizeMapUrl(i.mapUrl);
+          var hasLink = !!(linkChk.ok && linkChk.url);
+
           var row = document.createElement('div');
           row.className = 'simple-row';
           row.style.cssText = 'flex-direction:column; align-items:stretch; gap:8px;';
-          row.innerHTML =
-            '<div style="display:flex; align-items:center; gap:10px; width:100%; min-width:0;">' +
-              '<div class="place-thumb"><img src="' + (i.thumb || defThumb) + '" alt="' + i.place + '" loading="lazy" /></div>' +
-              '<div style="flex:1; min-width:0;">' +
-                '<div style="font-size:11px; font-weight:800; color:var(--c-plum);">Day ' + i.day + (i.date ? (' (' + i.date + ')') : '') + ' · ' + i.time + '</div>' +
-                '<div style="font-size:13px; font-weight:800; word-break:keep-all;">' + i.place + '</div>' +
-                '<div style="font-size:11px; color:var(--text-muted); word-break:break-word;">' + (i.note || '') + '</div>' +
-              '</div>' +
-            '</div>';
+
+          var head = document.createElement('div');
+          head.style.cssText = 'display:flex; align-items:center; gap:10px; width:100%; min-width:0;';
+          var thumb = buildPlaceThumb(i);
+          if (hasLink) {
+            thumb.style.cursor = 'pointer';
+            thumb.addEventListener('click', function () { openItemMap(i); });
+          }
+          head.appendChild(thumb);
+
+          var txt = document.createElement('div');
+          txt.style.cssText = 'flex:1; min-width:0;';
+          var meta = document.createElement('div');
+          meta.style.cssText = 'font-size:11px; font-weight:800; color:var(--c-plum); display:flex; align-items:center; gap:6px; flex-wrap:wrap;';
+          var metaText = document.createElement('span');
+          metaText.textContent = 'Day ' + i.day + (i.date ? (' (' + i.date + ')') : '') + ' · ' + (i.time || '');
+          meta.appendChild(metaText);
+          var pill = document.createElement('span');
+          pill.className = 'it-type-pill';
+          pill.style.background = tp.color;
+          var pillIc = document.createElement('span');
+          pillIc.className = 'material-symbols-outlined';
+          pillIc.textContent = tp.icon;
+          pillIc.setAttribute('aria-hidden', 'true');
+          var pillTx = document.createElement('span');
+          pillTx.textContent = tp.label;
+          pill.appendChild(pillIc); pill.appendChild(pillTx);
+          meta.appendChild(pill);
+          var nameEl = document.createElement('div');
+          nameEl.style.cssText = 'font-size:13px; font-weight:800; word-break:keep-all;';
+          nameEl.textContent = i.place || '';
+          var noteEl = document.createElement('div');
+          noteEl.style.cssText = 'font-size:11px; color:var(--text-muted); word-break:break-word;';
+          noteEl.textContent = i.note || '';
+          txt.appendChild(meta); txt.appendChild(nameEl); txt.appendChild(noteEl);
+          head.appendChild(txt);
+          row.appendChild(head);
+
           var itEditBtn = document.createElement('button');
           itEditBtn.type = 'button';
           itEditBtn.className = 'btn btn-outline btn-sm';
@@ -4398,8 +4782,11 @@
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn btn-primary btn-sm';
-          btn.innerHTML = '<span>지도</span>';
-          btn.addEventListener('click', function () { openMap(i.place); });
+          var btnLabel = document.createElement('span');
+          btnLabel.textContent = hasLink ? (linkChk.provider === 'naver' ? '네이버 지도' : '구글 지도') : '지도';
+          btn.appendChild(btnLabel);
+          btn.title = hasLink ? '저장한 지도 링크 열기' : '장소명으로 지도 검색';
+          btn.addEventListener('click', function () { openItemMap(i); });
 
           var itBtns = document.createElement('div');
           itBtns.style.cssText = 'display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; width:100%; padding-top:4px; border-top:1px dashed color-mix(in srgb, var(--c-forest) 14%, transparent);';
@@ -4538,24 +4925,9 @@
             bEditBtn.style.cssText = 'padding:4px 9px; font-size:11px;';
             bEditBtn.textContent = '수정';
             bEditBtn.addEventListener('click', function () {
-              var nMerchant = prompt('항목/가맹점을 수정하세요:', b.merchant || '');
-              if (nMerchant === null || !nMerchant.trim()) return;
-              var nKrw = prompt('원화(KRW) 금액을 입력하세요:', String(b.krw || 0));
-              if (nKrw === null) return;
-              var parsedKrw = parseFloat(nKrw);
-              if (isNaN(parsedKrw) || parsedKrw < 0) { toast('올바른 금액을 입력해 주세요'); return; }
-              var nCard = prompt('결제수단을 입력하세요 (현금, 체크카드, 국민카드, 현대카드, 삼성카드, 롯데카드, 트래블카드):', b.card || '현금');
-              if (nCard === null) return;
-              var nCat = prompt('분류를 입력하세요 (식비·맛집, 항공·숙소, 교통·렌트·주유, 액티비티·투어, 쇼핑·기념품, 기타):', b.cat || '기타');
-              if (nCat === null) return;
-              var nMemo = prompt('메모를 수정하세요:', b.memo || '');
-              if (nMemo === null) return;
-              b.merchant = nMerchant.trim();
-              b.krw = Math.round(parsedKrw);
-              b.card = nCard.trim() || b.card;
-              b.cat = nCat.trim() || b.cat;
-              b.memo = nMemo.trim();
-              saveState('가계부 내역이 수정되었습니다');
+              if (typeof window.openBillEditBottomSheet === 'function') {
+                window.openBillEditBottomSheet(b);
+              }
             });
 
             var bDelBtn = document.createElement('button');
@@ -5432,6 +5804,11 @@
           : '<div class="bubble bubble-bot"><strong>' + escapeHtmlBubble((activeTrip() && activeTrip().title) || '워크스페이스') + '</strong> 전용 대화창입니다. 일정·할일·예산·날씨를 물어보세요. (대화 3개월 보관)</div>';
 
         box.innerHTML = introHtml;
+        var nickForBot = (typeof getMyCurrentNickname === 'function') ? getMyCurrentNickname() : '';
+        if (nickForBot) {
+          var firstBubble = box.querySelector('.bubble-bot');
+          if (firstBubble) firstBubble.insertAdjacentText('afterbegin', nickForBot + '님, ');
+        }
         list.forEach(function (m) {
           var div = document.createElement('div');
           div.className = 'bubble ' + (m.role === 'user' ? 'bubble-user' : 'bubble-bot');
@@ -5486,7 +5863,7 @@
       // 호출 중 여부는 기존 window.__gashuBotInFlight 플래그 하나로만 판단한다.
       function gashuAiSetBusy(on) {
         try {
-          document.querySelectorAll('#btnBotSend, [data-botquick], #botInput, #hubBotInput').forEach(function (el) {
+          document.querySelectorAll('#btnSendBot, [data-ask]').forEach(function (el) {
             if (!el) return;
             el.disabled = !!on;
             el.style.opacity = on ? '0.5' : '';
@@ -5495,9 +5872,9 @@
         } catch (e) {}
       }
 
-      /* ---- 마이페이지 닉네임 수정·생성 --------------------------------
-       * 생성 버튼으로 후보를 만들어 보여주고, 입력 필드에서 타이핑 수정·삭제 가능.
-       * 저장 시 형식·금칙어·예약어·중복(워크스페이스 이름 포함)을 모두 검사한다.
+      /* ---- 닉네임: 화면 표시 · 변경 · 자동 생성 --------------------------
+       * 변경 규칙은 GASHU_NICK 정책을 따른다.
+       *   자동 생성 5회까지 / 가입 직후 첫 변경은 바로 가능 / 변경 후 30일 유지
        * ------------------------------------------------------------------ */
       function getMyCurrentNickname() {
         try {
@@ -5514,11 +5891,118 @@
         return '';
       }
 
+      // 연동 키(Gemini·GitHub)를 등록할 수 있는 관리자 계정. 기본값은 '슭'.
+      // 관리자가 닉네임을 바꾸면 이 값도 함께 따라간다.
+      var OWNER_NICK_KEY = 'gashu_owner_nick_v1';
+      function getOwnerNickname() {
+        try { return (localStorage.getItem(OWNER_NICK_KEY) || '슭').trim() || '슭'; } catch (e) { return '슭'; }
+      }
+      function isOwnerAccount() {
+        var cur = getMyCurrentNickname();
+        return !!cur && cur === getOwnerNickname();
+      }
+
+      // 관리자 외 계정에서는 연동 키 입력란과 저장 버튼을 잠근다.
+      function applyOwnerLockToSettings() {
+        var owner = isOwnerAccount();
+        ['settingsGemKeyIn', 'btnSaveSettingsGemKey', 'btnClearSettingsGemKey',
+          'ghRepoFullIn', 'ghPatTokenIn', 'btnSaveGhTokenAndPush'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          if (el.disabled !== !owner) el.disabled = !owner;
+          el.style.opacity = owner ? '' : '0.5';
+          el.style.cursor = owner ? '' : 'not-allowed';
+        });
+        if (!owner) {
+          // 저장된 값이 입력란에 비치지 않게 비운다(저장된 값 자체는 건드리지 않는다)
+          ['settingsGemKeyIn', 'ghPatTokenIn'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el && el.value) el.value = '';
+          });
+        }
+        ['ownerLockNoticeGem', 'ownerLockNoticeGh'].forEach(function (id) {
+          var n = document.getElementById(id);
+          if (n) n.classList.toggle('hidden', owner);
+        });
+      }
+      // 버튼이 잠겨 있어도 다른 경로로 저장 핸들러가 불리지 않게 한 번 더 막는다
+      document.addEventListener('click', function (ev) {
+        if (!ev.target || !ev.target.closest) return;
+        var guarded = ev.target.closest('#btnSaveSettingsGemKey, #btnClearSettingsGemKey, #btnSaveGhTokenAndPush');
+        if (guarded && !isOwnerAccount()) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          if (typeof toast === 'function') toast('연동 키는 관리자 계정에서만 설정할 수 있습니다');
+        }
+      }, true);
+
+      // 화면 곳곳의 닉네임 표시. data-nick-tpl 의 {nick} 자리에 닉네임을 넣는다.
+      function nickText(tpl, fallback) {
+        var n = getMyCurrentNickname();
+        return n ? String(tpl).replace('{nick}', n) : (fallback || '');
+      }
+      function applyNicknameToScreens() {
+        try {
+          document.querySelectorAll('[data-nick-tpl]').forEach(function (el) {
+            if (!el.hasAttribute('data-nick-fallback')) el.setAttribute('data-nick-fallback', el.textContent || '');
+            var next = nickText(el.getAttribute('data-nick-tpl'), el.getAttribute('data-nick-fallback'));
+            if (el.textContent !== next) el.textContent = next;
+          });
+          var badge = document.getElementById('myNickCurrentBadge');
+          var cur = getMyCurrentNickname();
+          var badgeText = cur ? (cur + '님') : '미설정';
+          if (badge && badge.textContent !== badgeText) badge.textContent = badgeText;
+        } catch (e) {}
+      }
+
       function myNickShowMsg(text, ok) {
         var el = document.getElementById('myNickMsg');
         if (!el) return;
         el.textContent = text || '';
         el.style.color = text ? (ok ? '#1b7f3b' : '#CF0F47') : '';
+      }
+
+      var myNickPendingConfirm = '';
+      function myNickResetConfirm() {
+        myNickPendingConfirm = '';
+        var lb = document.getElementById('myNickSaveLabel');
+        if (lb) lb.textContent = '저장';
+      }
+
+      // 잠금·남은 횟수에 맞춰 입력란과 버튼 상태를 맞춘다
+      function myNickRefreshUi() {
+        var cur = getMyCurrentNickname();
+        var st = GASHU_NICK.changeStatus(cur);
+        var rem = GASHU_NICK.genRemaining(cur);
+        var inEl = document.getElementById('myNickInput');
+        var genBtn = document.getElementById('btnMyNickGen');
+        var saveBtn = document.getElementById('btnMyNickSave');
+        var cnt = document.getElementById('myNickGenCount');
+        var pol = document.getElementById('myNickPolicy');
+        if (inEl) {
+          inEl.disabled = st.locked;
+          if (st.locked) inEl.value = cur;
+        }
+        if (genBtn) {
+          genBtn.disabled = st.locked || rem <= 0;
+          genBtn.style.opacity = genBtn.disabled ? '0.5' : '';
+        }
+        if (saveBtn) {
+          saveBtn.disabled = st.locked;
+          saveBtn.style.opacity = st.locked ? '0.5' : '';
+        }
+        if (cnt) cnt.textContent = rem + '/' + GASHU_NICK.GEN_LIMIT;
+        if (pol) {
+          pol.textContent = st.locked
+            ? ('닉네임은 변경 후 ' + GASHU_NICK.CHANGE_LOCK_DAYS + '일간 유지됩니다. ' + st.untilText + '부터 다시 바꿀 수 있습니다 (' + st.remainDays + '일 남음).')
+            : ('자동 생성은 ' + GASHU_NICK.GEN_LIMIT + '회까지 가능합니다. 닉네임을 바꾸면 ' + GASHU_NICK.CHANGE_LOCK_DAYS + '일간 다시 바꿀 수 없습니다.');
+        }
+        if (st.locked) {
+          var box = document.getElementById('myNickSuggest');
+          if (box) box.innerHTML = '';
+          myNickResetConfirm();
+        }
+        applyNicknameToScreens();
       }
 
       function myNickCheck() {
@@ -5527,6 +6011,7 @@
         var cur = getMyCurrentNickname();
         var v = GASHU_NICK.validate(inEl.value, { currentNickname: cur });
         if (!String(inEl.value || '').trim()) { myNickShowMsg('', true); return v; }
+        if (v.ok && cur && v.value === cur) { myNickShowMsg('현재 사용 중인 닉네임입니다.', true); return v; }
         myNickShowMsg(v.msg, v.ok);
         return v;
       }
@@ -5535,9 +6020,16 @@
         var box = document.getElementById('myNickSuggest');
         var inEl = document.getElementById('myNickInput');
         if (!box || !inEl) return;
+        var cur = getMyCurrentNickname();
+        if (GASHU_NICK.changeStatus(cur).locked) { myNickRefreshUi(); return; }
+        if (GASHU_NICK.genRemaining(cur) <= 0) {
+          myNickShowMsg('자동 생성은 ' + GASHU_NICK.GEN_LIMIT + '회까지 가능합니다. 닉네임을 직접 입력해 주세요.', false);
+          myNickRefreshUi();
+          return;
+        }
+        GASHU_NICK.consumeGen(cur);
         // 감성 구분 없이 전체 단어 풀에서 무작위로 뽑는다
         var mode = 'all';
-        var cur = getMyCurrentNickname();
         var picked = [];
         var guard = 0;
         while (picked.length < 5 && guard < 60) {
@@ -5545,6 +6037,7 @@
           var r = GASHU_NICK.generate({ mode: mode, exclude: picked });
           var v = GASHU_NICK.validate(r.name, { currentNickname: cur });
           if (!v.ok) continue;
+          if (r.name === cur) continue;
           if (picked.indexOf(r.name) >= 0) continue;
           picked.push(r.name);
         }
@@ -5557,24 +6050,43 @@
           chip.textContent = name;
           chip.addEventListener('click', function () {
             inEl.value = name;
+            myNickResetConfirm();
             myNickCheck();
             inEl.focus();
             try { inEl.setSelectionRange(name.length, name.length); } catch (e) {}
           });
           box.appendChild(chip);
         });
+        myNickRefreshUi();
       }
 
       function myNickSave() {
         var inEl = document.getElementById('myNickInput');
         if (!inEl) return;
         var cur = getMyCurrentNickname();
+        var st = GASHU_NICK.changeStatus(cur);
+        if (st.locked) {
+          myNickShowMsg(st.untilText + '부터 다시 바꿀 수 있습니다 (' + st.remainDays + '일 남음).', false);
+          myNickRefreshUi();
+          return;
+        }
         var v = GASHU_NICK.validate(inEl.value, { currentNickname: cur });
-        if (!v.ok) { myNickShowMsg(v.msg, false); inEl.focus(); return; }
+        if (!v.ok) { myNickShowMsg(v.msg, false); myNickResetConfirm(); inEl.focus(); return; }
         var next = v.value;
-        if (cur && next === cur) { myNickShowMsg('현재 닉네임과 같습니다.', true); return; }
+        if (cur && next === cur) { myNickShowMsg('현재 닉네임과 같습니다.', true); myNickResetConfirm(); return; }
+
+        // 30일 잠금이 걸리는 변경이므로 한 번 더 눌러 확정하게 한다(브라우저 확인창 대신)
+        if (myNickPendingConfirm !== next) {
+          myNickPendingConfirm = next;
+          var lb = document.getElementById('myNickSaveLabel');
+          if (lb) lb.textContent = '변경 확정';
+          myNickShowMsg('"' + next + '"(으)로 바꾸면 ' + GASHU_NICK.CHANGE_LOCK_DAYS + '일간 다시 바꿀 수 없습니다. [변경 확정]을 누르면 적용됩니다.', false);
+          return;
+        }
 
         try {
+          var wasOwner = isOwnerAccount();
+
           // 1) 등록 계정 목록의 키를 교체한다
           var users = {};
           try { users = JSON.parse(localStorage.getItem('gashu_registered_users_v1') || '{}'); } catch (e) {}
@@ -5583,10 +6095,8 @@
             delete users[cur];
             rec.nickname = next;
             users[next] = rec;
-          } else {
-            users[next] = users[next] || { nickname: next, createdAt: Date.now() };
+            localStorage.setItem('gashu_registered_users_v1', JSON.stringify(users));
           }
-          localStorage.setItem('gashu_registered_users_v1', JSON.stringify(users));
 
           // 2) 워크스페이스 상태 키를 새 닉네임으로 옮긴다
           var base = 'gashu_simple_v98';
@@ -5608,13 +6118,23 @@
           } catch (e) {}
           try { localStorage.setItem('gashu_recent_nickname_v1', next); } catch (e) {}
           try { localStorage.setItem('gashu_device_nickname_v98', next); } catch (e) {}
+          if (wasOwner) { try { localStorage.setItem(OWNER_NICK_KEY, next); } catch (e) {} }
           window.__GASHU_CURRENT_ACCOUNT__ = next;
           if (state && state.userProfile) state.userProfile.nickname = next;
           if (state) state.accountOwner = next;
+
+          // 4) 변경 시각을 남겨 30일 잠금을 시작한다
+          GASHU_NICK.markChanged(cur, next);
+
           if (typeof saveState === 'function') saveState('닉네임 변경됨');
           if (typeof refreshOpeningSettingsSummary === 'function') refreshOpeningSettingsSummary();
+          if (typeof renderBotHistoryForCurrentContext === 'function') renderBotHistoryForCurrentContext();
+          if (typeof tickClock === 'function') tickClock();
 
-          myNickShowMsg('닉네임을 ' + next + ' (으)로 변경했습니다.', true);
+          myNickResetConfirm();
+          myNickRefreshUi();
+          applyOwnerLockToSettings();
+          myNickShowMsg('닉네임을 "' + next + '"(으)로 변경했습니다.', true);
           if (typeof toast === 'function') toast('닉네임이 변경되었습니다');
         } catch (e) {
           myNickShowMsg('닉네임 저장에 실패했습니다.', false);
@@ -5627,18 +6147,25 @@
         if (ev.target.closest('#btnMyNickSave')) { ev.preventDefault(); myNickSave(); return; }
       });
       document.addEventListener('input', function (ev) {
-        if (ev.target && ev.target.id === 'myNickInput') myNickCheck();
+        if (ev.target && ev.target.id === 'myNickInput') { myNickResetConfirm(); myNickCheck(); }
       });
-      // 설정 팝업이 열릴 때 현재 닉네임을 채워 둔다
+      // 설정 팝업이 열릴 때 현재 닉네임과 잠금 상태를 맞춰 둔다
       document.addEventListener('click', function (ev) {
         if (!ev.target || !ev.target.closest) return;
         if (ev.target.closest('#btnOpenSettingsPopup, [data-open-settings]')) {
           setTimeout(function () {
             var inEl = document.getElementById('myNickInput');
-            if (inEl && !inEl.value) { inEl.value = getMyCurrentNickname(); myNickShowMsg('', true); }
+            if (inEl && !inEl.value) inEl.value = getMyCurrentNickname();
+            myNickShowMsg('', true);
+            myNickResetConfirm();
+            myNickRefreshUi();
+            applyOwnerLockToSettings();
           }, 80);
         }
       });
+      setTimeout(function () {
+        try { myNickRefreshUi(); applyOwnerLockToSettings(); } catch (e) {}
+      }, 0);
 
       // 일정 -> 캘린더(.ics) 내보내기.
       // 캘린더 API 연동이 아니라 표준 iCalendar 파일을 내려받는 방식이라
@@ -5714,8 +6241,11 @@
           if (it.place) lines.push('LOCATION:' + icsEscape(it.place));
           var desc = [];
           if (it.day) desc.push(it.day + '일차');
+          if (it.type && typeof getItType === 'function') desc.push(getItType(it.type).label);
           if (it.note) desc.push(String(it.note));
+          if (it.mapUrl) desc.push(String(it.mapUrl));
           if (desc.length) lines.push('DESCRIPTION:' + icsEscape(desc.join(' · ')));
+          if (it.mapUrl && /^https?:\/\//i.test(it.mapUrl)) lines.push('URL:' + String(it.mapUrl));
           lines.push('END:VEVENT');
           made++;
         });
@@ -6970,7 +7500,16 @@ tickClock();
           var t = activeTrip();
           var nowIsoIt = new Date().toISOString();
           var pickTimeIt = document.getElementById('itTime').value || new Date().toTimeString().slice(0, 5);
+          var mapChkIt = normalizeMapUrl(document.getElementById('itMapUrl') ? document.getElementById('itMapUrl').value : '');
+          if (!mapChkIt.ok) {
+            toast(mapChkIt.msg);
+            document.getElementById('itMapUrl').focus();
+            return;
+          }
+          var typeKeyIt = (document.getElementById('itType') && document.getElementById('itType').value) || 'etc';
           t.itinerary.push({
+            type: typeKeyIt,
+            mapUrl: mapChkIt.url,
             id: 'i_' + Date.now(), day: Number(document.getElementById('itDay').value) || 1,
             date: document.getElementById('itDate').value || t.startDate || '',
             time: pickTimeIt,
@@ -6979,6 +7518,7 @@ tickClock();
             updatedAt: nowIsoIt
           });
           document.getElementById('itPlace').value = ''; document.getElementById('itNote').value = '';
+          if (document.getElementById('itMapUrl')) document.getElementById('itMapUrl').value = '';
           saveState('일정 추가됨');
           if (typeof renderItMapTab === 'function') renderItMapTab();
           if (typeof renderLinkedDay === 'function') renderLinkedDay();
@@ -7311,6 +7851,11 @@ tickClock();
         var setKeyInEl = document.getElementById('settingsGemKeyIn');
         if (btnSaveSetKey && setKeyInEl) {
           btnSaveSetKey.addEventListener('click', function () {
+            // 빈 칸으로 저장을 누르면 기존 키가 지워지던 문제 방지: 삭제는 [삭제] 버튼으로만 한다
+            if (!String(setKeyInEl.value || '').trim()) {
+              toast(getGeminiKeyVal() ? '저장된 API 키를 유지합니다. 바꾸려면 새 키를 입력해 주세요' : 'API 키를 입력해 주세요');
+              return;
+            }
             var savedKey = saveGeminiKeyVal(setKeyInEl.value);
             if (!savedKey) {
               toast('API 키를 입력해 주세요');
@@ -7321,6 +7866,10 @@ tickClock();
           setKeyInEl.addEventListener('keydown', function (e) {
             if (e.key === 'Enter' || e.keyCode === 13) {
               e.preventDefault();
+              if (!String(setKeyInEl.value || '').trim()) {
+                toast('API 키를 입력한 뒤 Enter를 눌러 주세요');
+                return;
+              }
               var savedKey = saveGeminiKeyVal(setKeyInEl.value);
               if (savedKey) {
                 toast('Gemini API 키가 저장되었습니다. 계속 이용됩니다.');
@@ -7905,7 +8454,8 @@ tickClock();
         var prof = getOpeningProfile();
         var bdg = document.getElementById('settingsProfileNickBadge');
         var det = document.getElementById('settingsProfileDetail');
-        if (bdg) bdg.textContent = prof.initialized ? (prof.nickname + '님') : '미설정';
+        var curNickForBadge = (typeof getMyCurrentNickname === 'function') ? getMyCurrentNickname() : '';
+        if (bdg) bdg.textContent = curNickForBadge ? (curNickForBadge + '님') : (prof.initialized ? (prof.nickname + '님') : '미설정');
         if (det) {
           var loginLeft = isLoginSessionValid(prof) ? (Math.max(1, Math.ceil((prof.loginVerifiedUntil - Date.now()) / 60000)) + '분 남음') : '만료(1시간)';
           var otpLeft = isOtpSessionValid(prof) ? (Math.max(1, Math.ceil((prof.otpVerifiedUntil - Date.now()) / 60000)) + '분 남음') : '만료(1시간)';
@@ -8620,6 +9170,8 @@ tickClock();
               .replace(/^https?:\/\/github\.com\/([^/?#]+\/[^/?#]+?)(?:\.git)?(?:\/.*)?$/i, '$1')
               .replace(/^\/+|\/+$/g, '') || DEFAULT_REPO;
             var tokVal = (tokIn && tokIn.value ? tokIn.value : '').trim();
+            // 토큰 칸을 비운 채 저장하면 기존 토큰이 지워지던 문제 방지: 비어 있으면 저장된 토큰을 그대로 쓴다
+            if (!tokVal) tokVal = readGhConfig().token || '';
             var saved = writeGhConfig(repoVal, tokVal);
             syncGhInputsFromStorage();
             if (!saved.token) {
@@ -9266,6 +9818,22 @@ tickClock();
       (function setupBottomSheetBackGestureHandler() {
         var sheetDescriptors = [
           {
+            id: 'cbEditSheetModal',
+            isOpen: function (el) { return !el.classList.contains('hidden'); },
+            close: function (el) {
+              el.classList.add('hidden');
+              if (typeof updateFloatingAndFooter === 'function') updateFloatingAndFooter();
+            }
+          },
+          {
+            id: 'billEditSheetModal',
+            isOpen: function (el) { return !el.classList.contains('hidden'); },
+            close: function (el) {
+              el.classList.add('hidden');
+              if (typeof updateFloatingAndFooter === 'function') updateFloatingAndFooter();
+            }
+          },
+          {
             id: 'botPanel',
             isOpen: function (el) { return el.classList.contains('open'); },
             close: function (el) {
@@ -9603,6 +10171,140 @@ tickClock();
       })();
 
 
+      /* 체크 항목·지출 내역 수정 바텀시트 (브라우저 입력창 대신 등록창과 같은 형태) */
+      (function setupChecklistAndBillEditBottomSheets() {
+        var cbRef = null;
+        var billRef = null;
+        var KIND_LABEL = { task: '할 일 / 기본 루틴', caution: '주의사항·유의사항', tip: '유튜브·블로그 팁' };
+
+        function el(id) { return document.getElementById(id); }
+        function openModal(id) {
+          var m = el(id);
+          if (m) m.classList.remove('hidden');
+          if (typeof updateFloatingAndFooter === 'function') updateFloatingAndFooter();
+        }
+        function closeModal(id) {
+          var m = el(id);
+          if (m) m.classList.add('hidden');
+          if (typeof updateFloatingAndFooter === 'function') updateFloatingAndFooter();
+        }
+        function syncDateWrap(inId, wrapId) {
+          var i = el(inId), w = el(wrapId);
+          if (i && w) w.classList.toggle('is-empty', !i.value);
+        }
+        // 목록에 없는 값(예전에 직접 입력한 분류·결제수단)도 잃지 않게 선택지에 넣어 준다
+        function setSelectValue(sel, val) {
+          if (!sel) return;
+          var v = String(val || '');
+          if (v && !Array.prototype.some.call(sel.options, function (o) { return o.value === v; })) {
+            var opt = document.createElement('option');
+            opt.value = v; opt.textContent = v;
+            sel.appendChild(opt);
+          }
+          if (v) sel.value = v;
+        }
+
+        /* ---- 체크 항목 ---- */
+        function closeCb() { cbRef = null; closeModal('cbEditSheetModal'); }
+        window.openChecklistEditBottomSheet = function (c) {
+          if (!c) return;
+          cbRef = c;
+          var kind = c.kind || 'task';
+          if (el('editCbKindLabel')) el('editCbKindLabel').textContent = KIND_LABEL[kind] || KIND_LABEL.task;
+          if (el('editCbCatIn')) el('editCbCatIn').value = c.cat || '';
+          if (el('editCbTitleIn')) el('editCbTitleIn').value = c.title || '';
+          if (el('editCbDueIn')) el('editCbDueIn').value = /^\d{4}-\d{2}-\d{2}$/.test(c.dueDate || '') ? c.dueDate : '';
+          syncDateWrap('editCbDueIn', 'editCbDueWrap');
+          if (el('editCbTipRow')) el('editCbTipRow').classList.toggle('hidden', kind !== 'tip');
+          if (el('editCbTipUrlIn')) el('editCbTipUrlIn').value = c.tipUrl || '';
+          openModal('cbEditSheetModal');
+          setTimeout(function () { try { el('editCbTitleIn').focus(); } catch (e) {} }, 60);
+        };
+        function saveCb() {
+          if (!cbRef) return;
+          var title = (el('editCbTitleIn').value || '').trim();
+          if (!title) { toast('내용을 입력해 주세요'); el('editCbTitleIn').focus(); return; }
+          var tipUrl = (el('editCbTipUrlIn').value || '').trim();
+          if ((cbRef.kind === 'tip') && tipUrl && !/^https?:\/\//i.test(tipUrl)) {
+            toast('링크는 http:// 또는 https:// 로 시작해야 합니다');
+            el('editCbTipUrlIn').focus();
+            return;
+          }
+          cbRef.title = title;
+          cbRef.cat = (el('editCbCatIn').value || '').trim() || cbRef.cat || '일반';
+          cbRef.dueDate = el('editCbDueIn').value || '';
+          if (cbRef.kind === 'tip') cbRef.tipUrl = tipUrl;
+          cbRef.updatedAt = new Date().toISOString();
+          closeCb();
+          saveState('체크 항목 수정됨');
+        }
+        if (el('btnSaveCbEditSheet')) el('btnSaveCbEditSheet').addEventListener('click', saveCb);
+        if (el('btnCloseCbEditSheet')) el('btnCloseCbEditSheet').addEventListener('click', closeCb);
+        if (el('btnCancelCbEditSheet')) el('btnCancelCbEditSheet').addEventListener('click', closeCb);
+        if (el('btnClearEditCbDue')) el('btnClearEditCbDue').addEventListener('click', function () {
+          el('editCbDueIn').value = '';
+          syncDateWrap('editCbDueIn', 'editCbDueWrap');
+        });
+        if (el('editCbDueIn')) {
+          ['change', 'input'].forEach(function (evName) {
+            el('editCbDueIn').addEventListener(evName, function () { syncDateWrap('editCbDueIn', 'editCbDueWrap'); });
+          });
+        }
+        if (el('cbEditSheetModal')) el('cbEditSheetModal').addEventListener('click', function (e) {
+          if (e.target && e.target.id === 'cbEditSheetModal') closeCb();
+        });
+        ['editCbCatIn', 'editCbTitleIn', 'editCbTipUrlIn'].forEach(function (id) {
+          if (el(id)) el(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveCb(); } });
+        });
+
+        /* ---- 지출 내역 ---- */
+        function closeBill() { billRef = null; closeModal('billEditSheetModal'); }
+        window.openBillEditBottomSheet = function (b) {
+          if (!b) return;
+          billRef = b;
+          if (el('editBillDateIn')) el('editBillDateIn').value = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : '';
+          syncDateWrap('editBillDateIn', 'editBillDateWrap');
+          setSelectValue(el('editBillCatIn'), b.cat || '기타');
+          if (el('editBillMerchantIn')) el('editBillMerchantIn').value = b.merchant || '';
+          setSelectValue(el('editBillCardIn'), b.card || '현금');
+          setSelectValue(el('editBillStatusIn'), b.status || 'billed');
+          if (el('editBillKrwIn')) el('editBillKrwIn').value = String(Number(b.krw) || 0);
+          if (el('editBillMemoIn')) el('editBillMemoIn').value = b.memo || '';
+          openModal('billEditSheetModal');
+          setTimeout(function () { try { el('editBillMerchantIn').focus(); } catch (e) {} }, 60);
+        };
+        function saveBill() {
+          if (!billRef) return;
+          var merchant = (el('editBillMerchantIn').value || '').trim();
+          if (!merchant) { toast('항목/가맹점을 입력해 주세요'); el('editBillMerchantIn').focus(); return; }
+          var krw = parseFloat(el('editBillKrwIn').value);
+          if (isNaN(krw) || krw < 0) { toast('올바른 금액을 입력해 주세요'); el('editBillKrwIn').focus(); return; }
+          billRef.merchant = merchant;
+          billRef.krw = Math.round(krw);
+          billRef.date = el('editBillDateIn').value || billRef.date || todayStr();
+          billRef.cat = el('editBillCatIn').value || billRef.cat || '기타';
+          billRef.card = el('editBillCardIn').value || billRef.card || '현금';
+          billRef.status = el('editBillStatusIn').value || billRef.status || 'billed';
+          billRef.memo = (el('editBillMemoIn').value || '').trim();
+          closeBill();
+          saveState('가계부 내역이 수정되었습니다');
+        }
+        if (el('btnSaveBillEditSheet')) el('btnSaveBillEditSheet').addEventListener('click', saveBill);
+        if (el('btnCloseBillEditSheet')) el('btnCloseBillEditSheet').addEventListener('click', closeBill);
+        if (el('btnCancelBillEditSheet')) el('btnCancelBillEditSheet').addEventListener('click', closeBill);
+        if (el('editBillDateIn')) {
+          ['change', 'input'].forEach(function (evName) {
+            el('editBillDateIn').addEventListener(evName, function () { syncDateWrap('editBillDateIn', 'editBillDateWrap'); });
+          });
+        }
+        if (el('billEditSheetModal')) el('billEditSheetModal').addEventListener('click', function (e) {
+          if (e.target && e.target.id === 'billEditSheetModal') closeBill();
+        });
+        ['editBillMerchantIn', 'editBillKrwIn', 'editBillMemoIn'].forEach(function (id) {
+          if (el(id)) el(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveBill(); } });
+        });
+      })();
+
       (function setupItineraryEditBottomSheet() {
         var editingTripRef = null;
         var editingItemRef = null;
@@ -9631,6 +10333,14 @@ tickClock();
           if (timeEl) timeEl.value = itemObj.time || '10:00';
           if (placeEl) placeEl.value = itemObj.place || '';
           if (noteEl) noteEl.value = itemObj.note || '';
+          var typeEl = document.getElementById('editItTypeIn');
+          var mapUrlEl = document.getElementById('editItMapUrlIn');
+          if (typeEl) {
+            var typeKeyEdit = itemObj.type || 'etc';
+            typeEl.value = typeKeyEdit;
+            if (typeEl.value !== typeKeyEdit) typeEl.value = 'etc';
+          }
+          if (mapUrlEl) mapUrlEl.value = itemObj.mapUrl || '';
           var m = document.getElementById('itEditSheetModal');
           if (m) m.classList.remove('hidden');
           if (typeof updateFloatingAndFooter === 'function') updateFloatingAndFooter();
@@ -9667,6 +10377,15 @@ tickClock();
             var dateVal = (document.getElementById('editItDateIn') && document.getElementById('editItDateIn').value) || '';
             var timeVal = ((document.getElementById('editItTimeIn') && document.getElementById('editItTimeIn').value) || '').trim() || '10:00';
             var noteVal = ((document.getElementById('editItNoteIn') && document.getElementById('editItNoteIn').value) || '').trim();
+            var mapChkEdit = normalizeMapUrl(document.getElementById('editItMapUrlIn') ? document.getElementById('editItMapUrlIn').value : '');
+            if (!mapChkEdit.ok) {
+              toast(mapChkEdit.msg);
+              document.getElementById('editItMapUrlIn').focus();
+              return;
+            }
+            editingItemRef.type = (document.getElementById('editItTypeIn') && document.getElementById('editItTypeIn').value) || 'etc';
+            editingItemRef.mapUrl = mapChkEdit.url;
+            editingItemRef.updatedAt = new Date().toISOString();
 
             editingItemRef.place = placeVal;
             editingItemRef.day = dayVal;

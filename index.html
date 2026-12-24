@@ -643,6 +643,86 @@
         }).catch(function () { return r; });
       }
 
+      /* ---- 변경 정책 --------------------------------------------------
+       * - 자동 생성은 5회까지
+       *     가입 화면: 기기 기준으로 세고, 가입이 끝나면 초기화
+       *     닉네임 변경: 계정 기준으로 세고, 변경을 저장하면 초기화
+       * - 가입 직후 첫 변경은 바로 가능
+       * - 한 번 변경하면 30일간 유지
+       * 브라우저 저장소 기준이라 다른 기기와는 공유되지 않는다.
+       * ------------------------------------------------------------------ */
+      var GEN_LIMIT = 5;
+      var CHANGE_LOCK_DAYS = 30;
+      var CHANGE_LOCK_MS = CHANGE_LOCK_DAYS * 24 * 60 * 60 * 1000;
+      var POLICY_KEY = 'gashu_nick_policy_v1';
+      var SIGNUP_GEN_KEY = 'gashu_signup_gen_used_v1';
+
+      function readPolicy() {
+        try { return JSON.parse(localStorage.getItem(POLICY_KEY) || '{}') || {}; } catch (e) { return {}; }
+      }
+      function writePolicy(p) {
+        try { localStorage.setItem(POLICY_KEY, JSON.stringify(p)); } catch (e) {}
+      }
+      function policyOf(nick) {
+        var rec = readPolicy()[normalizeText(nick)];
+        return rec && typeof rec === 'object' ? rec : {};
+      }
+      function formatYmd(ms) {
+        var d = new Date(ms);
+        function p(n) { return String(n).padStart(2, '0'); }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+      }
+      // 변경 잠금 상태: { locked, until, untilText, remainDays }
+      function changeStatus(nick) {
+        var at = Number(policyOf(nick).changedAt || 0);
+        if (!at) return { locked: false, until: 0, untilText: '', remainDays: 0 };
+        var until = at + CHANGE_LOCK_MS;
+        var now = Date.now();
+        var locked = now < until;
+        return {
+          locked: locked,
+          until: until,
+          untilText: formatYmd(until),
+          remainDays: locked ? Math.ceil((until - now) / 86400000) : 0
+        };
+      }
+      function genRemaining(nick) {
+        return Math.max(0, GEN_LIMIT - Number(policyOf(nick).genUsed || 0));
+      }
+      function consumeGen(nick) {
+        var key = normalizeText(nick);
+        if (!key) return 0;
+        var all = readPolicy();
+        var rec = all[key] && typeof all[key] === 'object' ? all[key] : {};
+        rec.genUsed = Math.min(GEN_LIMIT, Number(rec.genUsed || 0) + 1);
+        all[key] = rec;
+        writePolicy(all);
+        return Math.max(0, GEN_LIMIT - rec.genUsed);
+      }
+      // 변경 저장 시: 이전 닉네임 기록을 지우고 새 닉네임에 변경 시각을 남긴다
+      function markChanged(oldNick, newNick) {
+        var all = readPolicy();
+        var oldKey = normalizeText(oldNick);
+        if (oldKey) delete all[oldKey];
+        all[normalizeText(newNick)] = { changedAt: Date.now(), genUsed: 0 };
+        writePolicy(all);
+      }
+      function signupGenRemaining() {
+        var used = 0;
+        try { used = Number(localStorage.getItem(SIGNUP_GEN_KEY) || 0) || 0; } catch (e) {}
+        return Math.max(0, GEN_LIMIT - used);
+      }
+      function consumeSignupGen() {
+        var used = 0;
+        try { used = Number(localStorage.getItem(SIGNUP_GEN_KEY) || 0) || 0; } catch (e) {}
+        used = Math.min(GEN_LIMIT, used + 1);
+        try { localStorage.setItem(SIGNUP_GEN_KEY, String(used)); } catch (e) {}
+        return Math.max(0, GEN_LIMIT - used);
+      }
+      function resetSignupGen() {
+        try { localStorage.removeItem(SIGNUP_GEN_KEY); } catch (e) {}
+      }
+
       var api = {
         POOL: POOL,
         BANNED_WORDS: BANNED_WORDS,
@@ -653,7 +733,17 @@
         validateAsync: validateAsync,
         localTakenSet: localTakenSet,
         remoteTaken: remoteTaken,
-        MAX_LEN: MAX_LEN
+        MAX_LEN: MAX_LEN,
+        GEN_LIMIT: GEN_LIMIT,
+        CHANGE_LOCK_DAYS: CHANGE_LOCK_DAYS,
+        changeStatus: changeStatus,
+        genRemaining: genRemaining,
+        consumeGen: consumeGen,
+        markChanged: markChanged,
+        signupGenRemaining: signupGenRemaining,
+        consumeSignupGen: consumeSignupGen,
+        resetSignupGen: resetSignupGen,
+        formatYmd: formatYmd
       };
       return api;
     })();
@@ -1027,8 +1117,28 @@
 
     // 생성 버튼: 후보 5개를 만들어 칩으로 보여주고, 고르면 입력 필드에 채운다.
     // 채운 뒤에도 입력 필드에서 타이핑으로 수정·삭제할 수 있다.
+    // 자동 생성은 5회까지. 남은 횟수를 버튼에 보여주고 0이 되면 직접 입력만 받는다.
+    function syncNickGenButton() {
+      if (!btnGenNickname) return;
+      const remain = GASHU_NICK.signupGenRemaining();
+      btnGenNickname.textContent = "닉네임 생성 (" + remain + "/" + GASHU_NICK.GEN_LIMIT + ")";
+      btnGenNickname.disabled = remain <= 0;
+      btnGenNickname.style.opacity = remain <= 0 ? "0.45" : "";
+      btnGenNickname.style.cursor = remain <= 0 ? "not-allowed" : "";
+    }
+
     function renderNickSuggestions() {
       if (!nickSuggestBox) return;
+      if (GASHU_NICK.signupGenRemaining() <= 0) {
+        syncNickGenButton();
+        if (nickCheckMsgEl) {
+          nickCheckMsgEl.textContent = "자동 생성은 " + GASHU_NICK.GEN_LIMIT + "회까지 가능합니다. 닉네임을 직접 입력해 주세요.";
+          nickCheckMsgEl.className = "nick-check-msg is-bad";
+        }
+        return;
+      }
+      GASHU_NICK.consumeSignupGen();
+      syncNickGenButton();
       // 감성 구분 없이 전체 단어 풀에서 무작위로 뽑는다
       const mode = "all";
       const picked = [];
@@ -1061,6 +1171,7 @@
     }
 
     if (btnGenNickname) btnGenNickname.addEventListener("click", renderNickSuggestions);
+    syncNickGenButton();
     nicknameInput.addEventListener("input", function () {
       renderNickCheck(nicknameInput.value);
       syncRecentBadge();
@@ -1148,6 +1259,9 @@
           secret
         });
         clearPendingSecret(nickname);
+        // 가입이 끝났으므로 다음 가입자를 위해 자동 생성 횟수를 초기화한다.
+        // 가입 직후에는 변경 이력이 없으므로 닉네임을 바로 한 번 바꿀 수 있다.
+        GASHU_NICK.resetSignupGen();
       }
 
       const session = saveSession(nickname);
