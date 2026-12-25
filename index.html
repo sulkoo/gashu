@@ -210,6 +210,8 @@
       cursor: pointer;
     }
     .nick-gen-btn:active { opacity: 0.85; }
+    /* 좁은 화면에서 한글이 낱말 가운데에서 줄바꿈되지 않게 한다 */
+    body { word-break: keep-all; overflow-wrap: anywhere; }
     .nick-link-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; min-height: 32px; }
     .nick-text-btn {
       border: 0; background: transparent; padding: 6px 2px; cursor: pointer;
@@ -482,7 +484,7 @@
       if (lang === 'ko') return;
 
       var L = lang === 'de' ? 1 : 0;
-      var RAW = {"가슈 | 로그인":["GASHU | Sign in","GASHU | Anmelden"],"가슈 여행 허브로 이동":["Go to GASHU travel hub","Zum GASHU Reise-Hub"],"가슈 로고":["GASHU logo","GASHU-Logo"],"최근 로그인한 계정":["Recently signed in","Zuletzt angemeldet"],"닉네임 입력 (최대 20자)":["Nickname (max 20 chars)","Spitzname (max. 20 Zeichen)"],"닉네임 생성":["Generate nickname","Spitznamen generieren"],"다음":["Next","Weiter"],"변경":["Change","Ändern"],"비밀번호 설정 (4~12자)":["Set a password (4–12 chars)","Passwort festlegen (4–12 Zeichen)"],"비밀번호 힌트 (최대 6자)":["Password hint (max 6 chars)","Passworthinweis (max. 6 Zeichen)"],"Google OTP 6자리 인증번호 입력":["Enter the 6-digit Google OTP code","6-stelligen Google-OTP-Code eingeben"],"Google OTP 앱 열기":["Open Google Authenticator","Google Authenticator öffnen"],"로그인 보안 확인":["Sign-in security check","Sicherheitsprüfung"],"관리자님의 계정을 보호하기 위해 2단계 인증이 필요합니다.":["Two-step verification is required to protect your account.","Zum Schutz deines Kontos ist eine Zwei-Faktor-Bestätigung nötig."],"모바일 기기의":["On your phone, open the","Öffne auf dem Handy die"],"Google Authenticator 앱":["Google Authenticator app","Google-Authenticator-App"],"실행":[" "," "],"인증 키입력 · 계정:":["Enter a setup key · account:","Schlüssel eingeben · Konto:"],"/ 설정 키(Base32):":["/ key (Base32):","/ Schlüssel (Base32):"],"표시된 6자리 코드 입력":["Enter the 6-digit code shown","Angezeigten 6-stelligen Code eingeben"],"Google OTP 스킴 링크 열기":["Open in Google Authenticator","In Google Authenticator öffnen"],"(미작동 시 앱에서 키 직접 입력)":["(If it does not open, enter the key in the app)","(Falls es nicht öffnet, Schlüssel in der App eingeben)"],"바로가기":["Continue","Weiter"],"시작하기":["Get started","Loslegen"],"로그아웃":["Sign out","Abmelden"],"클릭하여 복사":["Tap to copy","Zum Kopieren tippen"],"등록된 계정입니다. 다음을 누르면 로그인으로 이어집니다.":["This account exists. Tap Next to sign in.","Dieses Konto existiert. Auf „Weiter“ tippen, um dich anzumelden."],"비밀번호는 4~12자로 설정해주세요.":["The password must be 4–12 characters.","Das Passwort muss 4–12 Zeichen haben."],"비밀번호 힌트는 최대 6자까지 입력할 수 있습니다.":["The hint can be up to 6 characters.","Der Hinweis darf höchstens 6 Zeichen haben."],"Google OTP 6자리 인증번호를 입력해주세요.":["Enter the 6-digit Google OTP code.","Bitte den 6-stelligen Google-OTP-Code eingeben."],"Google OTP 인증번호가 일치하지 않습니다.":["The Google OTP code does not match.","Der Google-OTP-Code stimmt nicht."],"OTP 검증 중 오류가 발생했습니다.":["Something went wrong while checking the OTP.","Beim Prüfen des OTP ist ein Fehler aufgetreten."],"유효하지 않은 Base32 시크릿 키입니다.":["Invalid Base32 secret key.","Ungültiger Base32-Schlüssel."],"앱이 열리지 않으면 Google OTP 앱을 직접 실행해 주세요.":["If the app does not open, start Google Authenticator yourself.","Falls die App nicht öffnet, Google Authenticator bitte selbst starten."],"이미 등록된 브라우저입니다. 휴대폰의 Google OTP 앱에서 6자리 코드를 확인해 주세요.":["This browser is already set up. Check the 6-digit code in Google Authenticator on your phone.","Dieser Browser ist bereits eingerichtet. Den 6-stelligen Code in Google Authenticator auf dem Handy ablesen."],"닉네임 바꾸기":["Change nickname","Spitznamen ändern"],"새 닉네임 (최대 20자)":["New nickname (max 20 chars)","Neuer Spitzname (max. 20 Zeichen)"],"현재 사용 중인 닉네임입니다.":["This is your current nickname.","Das ist dein aktueller Spitzname."],"현재 닉네임과 같습니다.":["Same as your current nickname.","Identisch mit dem aktuellen Spitznamen."],"닉네임 변경됨":["Nickname changed","Spitzname geändert"],"닉네임이 변경되었습니다":["Nickname changed","Spitzname geändert"],"닉네임 저장에 실패했습니다.":["Could not save the nickname.","Spitzname konnte nicht gespeichert werden."],"닉네임을 입력해 주세요.":["Enter a nickname.","Bitte Spitznamen eingeben."],"첫 글자는 띄어쓰기를 쓸 수 없습니다.":["It cannot start with a space.","Darf nicht mit einem Leerzeichen beginnen."],"한글·영문·숫자·띄어쓰기만 쓸 수 있습니다.":["Only Korean, Latin letters, digits and spaces are allowed.","Nur koreanische und lateinische Buchstaben, Ziffern und Leerzeichen erlaubt."],"숫자만으로는 만들 수 없습니다.":["It cannot be digits only.","Darf nicht nur aus Ziffern bestehen."],"사용할 수 없는 표현이 들어 있습니다.":["It contains words that are not allowed.","Enthält unzulässige Ausdrücke."],"운영 예약어는 사용할 수 없습니다.":["Reserved words cannot be used.","Reservierte Wörter sind nicht erlaubt."],"이미 사용 중인 닉네임입니다.":["That nickname is already taken.","Dieser Spitzname ist bereits vergeben."],"사용할 수 있는 닉네임입니다.":["That nickname is available.","Dieser Spitzname ist frei."],"다른 기기에서 이미 사용 중인 닉네임입니다.":["That nickname is already used on another device.","Dieser Spitzname wird bereits auf einem anderen Gerät verwendet."],"기존 계정으로 로그인하기":["Sign in with an existing account","Mit bestehendem Konto anmelden"],"신규 가입합니다. 닉네임을 생성하거나 직접 입력한 뒤 [다음]을 눌러 주세요.":["You are signing up. Generate a nickname or type one, then tap [Next].","Neue Registrierung. Spitznamen generieren oder eingeben, dann [Weiter] tippen."]};
+      var RAW = {"가슈 | 로그인":["GASHU | Sign in","GASHU | Anmelden"],"가슈 여행 허브로 이동":["Go to GASHU travel hub","Zum GASHU Reise-Hub"],"가슈 로고":["GASHU logo","GASHU-Logo"],"최근 로그인한 계정":["Recently signed in","Zuletzt angemeldet"],"닉네임 입력 (최대 20자)":["Nickname (max 20 chars)","Spitzname (max. 20 Zeichen)"],"닉네임 생성":["Generate nickname","Spitznamen generieren"],"다음":["Next","Weiter"],"변경":["Change","Ändern"],"비밀번호 설정 (4~12자)":["Set a password (4–12 chars)","Passwort festlegen (4–12 Zeichen)"],"비밀번호 힌트 (최대 6자)":["Password hint (max 6 chars)","Passworthinweis (max. 6 Zeichen)"],"Google OTP 6자리 인증번호 입력":["Enter the 6-digit Google OTP code","6-stelligen Google-OTP-Code eingeben"],"Google OTP 앱 열기":["Open Google Authenticator","Google Authenticator öffnen"],"로그인 보안 확인":["Sign-in security check","Sicherheitsprüfung"],"관리자님의 계정을 보호하기 위해 2단계 인증이 필요합니다.":["Two-step verification is required to protect your account.","Zum Schutz deines Kontos ist eine Zwei-Faktor-Bestätigung nötig."],"모바일 기기의":["On your phone, open the","Öffne auf dem Handy die"],"Google Authenticator 앱":["Google Authenticator app","Google-Authenticator-App"],"실행":[" "," "],"인증 키입력 · 계정:":["Enter a setup key · account:","Schlüssel eingeben · Konto:"],"/ 설정 키(Base32):":["/ key (Base32):","/ Schlüssel (Base32):"],"표시된 6자리 코드 입력":["Enter the 6-digit code shown","Angezeigten 6-stelligen Code eingeben"],"Google OTP 스킴 링크 열기":["Open in Google Authenticator","In Google Authenticator öffnen"],"(미작동 시 앱에서 키 직접 입력)":["(If it does not open, enter the key in the app)","(Falls es nicht öffnet, Schlüssel in der App eingeben)"],"바로가기":["Continue","Weiter"],"시작하기":["Get started","Loslegen"],"로그아웃":["Sign out","Abmelden"],"클릭하여 복사":["Tap to copy","Zum Kopieren tippen"],"등록된 계정입니다. 다음을 누르면 로그인으로 이어집니다.":["This account exists. Tap Next to sign in.","Dieses Konto existiert. Auf „Weiter“ tippen, um dich anzumelden."],"비밀번호는 4~12자로 설정해주세요.":["The password must be 4–12 characters.","Das Passwort muss 4–12 Zeichen haben."],"비밀번호 힌트는 최대 6자까지 입력할 수 있습니다.":["The hint can be up to 6 characters.","Der Hinweis darf höchstens 6 Zeichen haben."],"Google OTP 6자리 인증번호를 입력해주세요.":["Enter the 6-digit Google OTP code.","Bitte den 6-stelligen Google-OTP-Code eingeben."],"Google OTP 인증번호가 일치하지 않습니다.":["The Google OTP code does not match.","Der Google-OTP-Code stimmt nicht."],"OTP 검증 중 오류가 발생했습니다.":["Something went wrong while checking the OTP.","Beim Prüfen des OTP ist ein Fehler aufgetreten."],"유효하지 않은 Base32 시크릿 키입니다.":["Invalid Base32 secret key.","Ungültiger Base32-Schlüssel."],"앱이 열리지 않으면 Google OTP 앱을 직접 실행해 주세요.":["If the app does not open, start Google Authenticator yourself.","Falls die App nicht öffnet, Google Authenticator bitte selbst starten."],"이미 등록된 브라우저입니다. 휴대폰의 Google OTP 앱에서 6자리 코드를 확인해 주세요.":["This browser is already set up. Check the 6-digit code in Google Authenticator on your phone.","Dieser Browser ist bereits eingerichtet. Den 6-stelligen Code in Google Authenticator auf dem Handy ablesen."],"앱이 바로 열리지 않으면 Google OTP 앱을 직접 실행해 주세요.":["If the app does not open right away, start Google Authenticator yourself.","Wenn die App nicht sofort startet, öffne Google Authenticator bitte selbst."],"Play 스토어에서 열기":["Open in Play Store","Im Play Store öffnen"],"닉네임 바꾸기":["Change nickname","Spitznamen ändern"],"새 닉네임 (최대 20자)":["New nickname (max 20 chars)","Neuer Spitzname (max. 20 Zeichen)"],"현재 사용 중인 닉네임입니다.":["This is your current nickname.","Das ist dein aktueller Spitzname."],"현재 닉네임과 같습니다.":["Same as your current nickname.","Identisch mit dem aktuellen Spitznamen."],"닉네임 변경됨":["Nickname changed","Spitzname geändert"],"닉네임이 변경되었습니다":["Nickname changed","Spitzname geändert"],"닉네임 저장에 실패했습니다.":["Could not save the nickname.","Spitzname konnte nicht gespeichert werden."],"닉네임을 입력해 주세요.":["Enter a nickname.","Bitte Spitznamen eingeben."],"첫 글자는 띄어쓰기를 쓸 수 없습니다.":["It cannot start with a space.","Darf nicht mit einem Leerzeichen beginnen."],"한글·영문·숫자·띄어쓰기만 쓸 수 있습니다.":["Only Korean, Latin letters, digits and spaces are allowed.","Nur koreanische und lateinische Buchstaben, Ziffern und Leerzeichen erlaubt."],"숫자만으로는 만들 수 없습니다.":["It cannot be digits only.","Darf nicht nur aus Ziffern bestehen."],"사용할 수 없는 표현이 들어 있습니다.":["It contains words that are not allowed.","Enthält unzulässige Ausdrücke."],"운영 예약어는 사용할 수 없습니다.":["Reserved words cannot be used.","Reservierte Wörter sind nicht erlaubt."],"이미 사용 중인 닉네임입니다.":["That nickname is already taken.","Dieser Spitzname ist bereits vergeben."],"사용할 수 있는 닉네임입니다.":["That nickname is available.","Dieser Spitzname ist frei."],"다른 기기에서 이미 사용 중인 닉네임입니다.":["That nickname is already used on another device.","Dieser Spitzname wird bereits auf einem anderen Gerät verwendet."],"기존 계정으로 로그인하기":["Sign in with an existing account","Mit bestehendem Konto anmelden"],"신규 가입합니다. 닉네임을 생성하거나 직접 입력한 뒤 [다음]을 눌러 주세요.":["You are signing up. Generate a nickname or type one, then tap [Next].","Neue Registrierung. Spitznamen generieren oder eingeben, dann [Weiter] tippen."]};
       var EXACT = {}, PREFIX = [], SUFFIX = [];
       Object.keys(RAW).forEach(function (k) {
         var v = RAW[k][L];
@@ -500,6 +502,12 @@
 
       // 변수가 섞인 문장 틀. [정규식, 만드는 함수]
       var PAT = [
+        [/^예산 ([\d.,]+)원$/, function (m) { return 'Budget ₩' + m[1]; }],
+        [/^잔여 ([\d.,]+)원$/, function (m) { return P('₩' + m[1] + ' left', 'Rest ₩' + m[1]); }],
+        [/^초과 ([\d.,]+)원$/, function (m) { return P('₩' + m[1] + ' over', '₩' + m[1] + ' darüber'); }],
+        [/^(• )?전체 지출 ([\d.,]+)원 중 내 지출 ([\d.,]+)원$/, function (m) { return (m[1] || '') + P('My share ₩' + m[3] + ' of ₩' + m[2] + ' total', 'Mein Anteil ₩' + m[3] + ' von ₩' + m[2] + ' gesamt'); }],
+        [/^(• )?전체 지출 ([\d.,]+)원 중 (.+) 지출 ([\d.,]+)원$/, function (m) { return (m[1] || '') + P(m[3] + ': ₩' + m[4] + ' of ₩' + m[2] + ' total', m[3] + ': ₩' + m[4] + ' von ₩' + m[2] + ' gesamt'); }],
+        [/^내 지출 ([\d.,]+)원(?: \/ 예산 ([\d.,]+)원)?$/, function (m) { return P('My share ₩' + m[1] + (m[2] ? ' / Budget ₩' + m[2] : ''), 'Mein Anteil ₩' + m[1] + (m[2] ? ' / Budget ₩' + m[2] : '')); }],
         [/^내역 (\d+)\/(\d+)건 · 표시 합계 ([\d,]+)원$/, function (m) { return P(m[1] + ' of ' + m[2] + ' entries · shown total ₩' + m[3], m[1] + ' von ' + m[2] + ' Einträgen · Summe ₩' + m[3]); }],
         [/^개인 결제 (\d+)건 · ([\d,]+)원 \(정산 제외\)$/, function (m) { return P('Personal: ' + m[1] + ' entries · ₩' + m[2] + ' (not split)', 'Privat: ' + m[1] + ' Einträge · ₩' + m[2] + ' (nicht geteilt)'); }],
         [/^(\d+)개 \(기본 루틴·할 일\)$/, function (m) { return P(m[1] + ' (routines and to-dos)', m[1] + ' (Routinen und Aufgaben)'); }],
@@ -525,7 +533,7 @@
         }],
         [/^실시간 (.+?) 체감$/, function (m) { return P('Live ' + m[1] + ' feels like', 'Live ' + m[1] + ' gefühlt'); }],
         [/^· (.+?)님의 여행$/, function (m) { return P('· ' + m[1] + '’s trip', '· Reise von ' + m[1]); }],
-        [/^(.+?)님의 (.+)$/, function (m) { return L ? (tr(m[2]) + ' von ' + m[1]) : (m[1] + '’s ' + tr(m[2])); }],
+        [/^(.+?)님의[ \u00a0](.+)$/, function (m) { var rest = tr(m[2].replace(/\u00a0/g, ' ')); return L ? (rest + ' von ' + m[1]) : (m[1] + '’s ' + rest); }],
         [/^환경설정 · (.+?)님$/, function (m) { return P('Settings · ', 'Einstellungen · ') + m[1]; }],
         [/^(.+?)님, 어디로 떠나실 건가요\?$/, function (m) { return m[1] + P(', where are you off to?', ', wohin geht die Reise?'); }],
         [/^(.+?)님,$/, function (m) { return m[1] + ','; }],
@@ -1805,18 +1813,34 @@
 
         // 이미 OTP 등록을 마친 브라우저: 계정 추가 창(otpauth)을 부르지 않고 앱만 연다.
         const hintEl = document.getElementById("otpOpenHint");
-        function showOtpHint(text) {
+        function showOtpHint(text, storeUrl) {
           if (!hintEl) return;
           hintEl.textContent = text || "";
+          if (text && storeUrl) {
+            const a = document.createElement("a");
+            a.href = storeUrl; a.target = "_blank"; a.rel = "noopener";
+            a.textContent = "Play 스토어에서 열기";
+            a.style.cssText = "margin-left:6px; color:inherit; text-decoration:underline; white-space:nowrap;";
+            hintEl.appendChild(a);
+          }
           hintEl.classList.toggle("hidden", !text);
         }
         if (isOtpLinkedBrowser(nick)) {
           if (isAndroid) {
-            // 앱 실행 화면을 직접 요청하고, 브라우저가 열지 못하면 Play 스토어의 앱 페이지(열기 버튼)로 간다.
+            // 브라우저가 다른 앱을 바로 열 수 있는 길은 그 앱이 받는 링크(otpauth)뿐이다.
+            // 계정 정보가 없는 빈 otpauth 링크를 보내 계정 추가 없이 앱만 앞으로 부른다.
+            // 열지 못하면 Play 스토어로 보내지 않고 이 화면에 머문다(주소 끝에 표시만 붙는다).
+            const stayUrl = window.location.href.split("#")[0] + "#otp-app";
+            let leftPageAnd = false;
+            const onVisAnd = () => { if (document.hidden) leftPageAnd = true; };
+            document.addEventListener("visibilitychange", onVisAnd);
             window.location.href =
-              "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;" +
-              "package=com.google.android.apps.authenticator2;S.browser_fallback_url=" +
-              encodeURIComponent(androidStoreUrl) + ";end";
+              "intent://totp/#Intent;scheme=otpauth;package=com.google.android.apps.authenticator2;S.browser_fallback_url=" +
+              encodeURIComponent(stayUrl) + ";end";
+            setTimeout(() => {
+              document.removeEventListener("visibilitychange", onVisAnd);
+              if (!leftPageAnd) showOtpHint("앱이 바로 열리지 않으면 Google OTP 앱을 직접 실행해 주세요.", androidStoreUrl);
+            }, 1400);
             return;
           }
           if (isIos) {
