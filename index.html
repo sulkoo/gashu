@@ -4,6 +4,47 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>가슈 | 로그인</title>
+  <script>
+    /* 로그인이 유지된 상태면 로그인 화면을 그리지 않고 바로 허브로 넘어간다.
+     * 예전에는 화면을 다 그린 뒤 맨 끝에서 넘어가, 허브를 받아 오는 동안 로그인 화면이 먼저 보였다. */
+    (function () {
+      function alive() {
+        try {
+          var s = JSON.parse(localStorage.getItem('gashu_auth_session_v1') || 'null');
+          if (!s || !s.authenticated || !String(s.nickname || '').trim() || !s.expiresAt || Date.now() >= Number(s.expiresAt)) return null;
+          return s;
+        } catch (e) { return null; }
+      }
+      function enter() {
+        var s = alive();
+        if (!s) return false;
+        try {
+          var nick = String(s.nickname).trim(), exp = Number(s.expiresAt);
+          localStorage.setItem('gashu_device_nickname_v98', nick);
+          localStorage.setItem('gashu_auth_session_v98', JSON.stringify({ initialized: true, nickname: nick, loginVerifiedUntil: exp, otpVerifiedUntil: exp }));
+        } catch (e) {}
+        document.documentElement.classList.add('gashu-entering');
+        window.location.replace('./trip.html');
+        // 넘어가지 못한 채 머물면(연결 끊김 등) 로그인 화면을 다시 보여 준다
+        setTimeout(function () { document.documentElement.classList.remove('gashu-entering'); }, 12000);
+        return true;
+      }
+      enter();
+      // 뒤로가기로 이 화면이 되살아난 경우에도 같은 판단을 한다
+      window.addEventListener('pageshow', function (e) {
+        if (!e || !e.persisted) return;
+        if (!enter()) document.documentElement.classList.remove('gashu-entering');
+      });
+    })();
+  </script>
+  <style>
+    html.gashu-entering, html.gashu-entering body { background: #ffffff; }
+    html.gashu-entering body > * { visibility: hidden !important; }
+    html.gashu-entering::before {
+      content: "가슈"; position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+      background: #ffffff; color: #111315; font: 800 30px/1 "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -0.02em;
+    }
+  </style>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTYiIGZpbGw9IiNDRUU2QjQiLz4KICA8dGV4dCB4PSIzMiIgeT0iNDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZpbGw9IiMxRjQ0MUUiIGZvbnQtZmFtaWx5PSInTmFudW0gU3F1YXJlJywgJ05vdG8gU2FucyBLUicsIHNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMjQiIGZvbnQtd2VpZ2h0PSI4MDAiPuqwgOyKiDwvdGV4dD4KPC9zdmc+" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
