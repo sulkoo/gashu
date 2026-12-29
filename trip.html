@@ -104,7 +104,7 @@
         return (h && seg && !/\.html?$/i.test(seg)) ? (h[1] + '/' + seg) : 'sulkoo/gashu';
       }
       function shareFile(id) { return 'data/share/' + id + '.json'; }
-      window.GASHU_BUILD = '202612292355';
+      window.GASHU_BUILD = '202612300540';
       window.GASHU_SHARE_LIB = { pack: pack, unpack: unpack, supported: supported, seal: seal, open: open, makeKey: makeKey, b64e: b64uEncode, b64d: b64uDecode, repo: shareRepo, file: shareFile };
 
       // ---- 공유 링크로 들어온 경우 ----
@@ -127,6 +127,9 @@
       var lang = null;
       try { lang = window.localStorage.getItem('gashu_lang_v1'); } catch (e) {}
       var memL = makeMem(), memS = makeMem();
+      // 10분 통과 표시를 두는 곳: 이 탭에서만 쓰이는 실제 세션 저장소(탭을 닫으면 사라진다)
+      var realS = null;
+      try { realS = window.sessionStorage; } catch (e) {}
       var swapped = false;
       try {
         Object.defineProperty(window, 'localStorage', { configurable: true, get: function () { return memL; } });
@@ -185,6 +188,31 @@
         }, viaPages);
       }
       window.__GASHU_SHARE__ = { blob: m ? m[1] : '', id: g ? g[1] : '', live: !!g, pull: g ? pull : null, unlocked: false, createdAt: '', pages: [] };
+      (function () {
+        var S = window.__GASHU_SHARE__;
+        var PASS_KEY = 'gashu_share_pass_v1', PASS_MS = 10 * 60 * 1000;
+        var passId = g ? g[1] : ('s:' + m[1].length + ':' + m[1].slice(0, 24));
+        function read() { try { return JSON.parse((realS && realS.getItem(PASS_KEY)) || 'null'); } catch (e) { return null; } }
+        // 암호가 맞았을 때만 부른다. 시각은 암호를 넣은 때로 고정(새로 고쳐도 늘어나지 않는다)
+        S.passSave = function (raw) {
+          try { realS.setItem(PASS_KEY, JSON.stringify({ i: passId, r: b64uEncode(new Uint8Array(raw)), t: Date.now(), tab: '' })); } catch (e) {}
+        };
+        S.passDrop = function () { try { realS.removeItem(PASS_KEY); } catch (e) {} };
+        S.passTab = function (tab) {
+          var p = read();
+          if (!p || p.i !== passId) return;
+          p.tab = String(tab || '');
+          try { realS.setItem(PASS_KEY, JSON.stringify(p)); } catch (e) {}
+        };
+        var p = read();
+        if (!p) return;
+        var age = Date.now() - Number(p.t);
+        if (p.i === passId && age >= 0 && age < PASS_MS && /^[A-Za-z0-9_-]{20,120}$/.test(String(p.r))) {
+          try { S.pass = { raw: b64uDecode(p.r), tab: String(p.tab || ''), pass: true }; } catch (e) { S.passDrop(); }
+        } else {
+          S.passDrop();   // 10분이 지났거나 다른 링크의 것
+        }
+      })();
       // 화면이 새 판으로 바뀌어 스스로 다시 연 경우: 직전 화면이 넘겨 준 키로 암호를 다시 묻지 않는다(한 번 쓰고 바로 지운다)
       try {
         var hopN = String(window.name || '');
@@ -17561,6 +17589,7 @@ tickClock();
           got.then(function (blob) {
             return window.GASHU_SHARE_LIB.open(blob, pw).then(function (r) {
               if (inp) inp.value = '';
+              if (S.passSave) S.passSave(r.raw);
               if (S.live) { S.raw = r.raw; if (gashuShareNeedHop(r.obj) && gashuShareHop(r.obj)) { say('새 화면으로 다시 여는 중입니다…'); return; } }
               if (!gashuShareLoad(r.obj)) { say('링크의 내용을 읽을 수 없습니다. 링크를 다시 받아 주세요.'); return; }
               if (S.live) { S.raw = r.raw; S.lastBlob = blob; S.lastTs = Number(r.obj.ts) || 0; S.gone = 0; S.lastAt = Date.now(); gashuShareLiveStart(); }
@@ -17576,21 +17605,36 @@ tickClock();
           }).then(function () { busy = false; if (btn) btn.disabled = false; });
         });
         var S0 = window.__GASHU_SHARE__;
-        if (gashuShareOn() && S0 && S0.live && S0.hop) {
-          var hop = S0.hop; S0.hop = null;
-          busy = true; if (btn) btn.disabled = true; say('새 화면으로 다시 여는 중입니다…');
+        // 암호 없이 여는 두 경우: ① 새 판으로 스스로 다시 연 직후(hop) ② 암호를 넣은 지 10분이 안 된 새로 고침(pass)
+        var auto = (gashuShareOn() && S0) ? ((S0.live && S0.hop) || S0.pass || null) : null;
+        if (S0) { S0.hop = null; S0.pass = null; }
+        if (auto) {
+          busy = true; if (btn) btn.disabled = true; say(auto.pass ? '확인하는 중입니다…' : '새 화면으로 다시 여는 중입니다…');
           setTimeout(function () {
-            S0.pull().then(function (res) {
-              if (res.state !== 'ok') throw new Error(res.state);
-              return window.GASHU_SHARE_LIB.open(res.blob, null, hop.raw).then(function (r) {
+            (S0.live ? S0.pull() : Promise.resolve({ state: 'ok', blob: S0.blob })).then(function (res) {
+              if (res.state !== 'ok') { var e3 = new Error(res.state); e3.code = res.state; throw e3; }
+              return window.GASHU_SHARE_LIB.open(res.blob, null, auto.raw).then(function (r) {
+                if (S0.live) { S0.raw = r.raw; if (gashuShareNeedHop(r.obj) && gashuShareHop(r.obj)) { say('새 화면으로 다시 여는 중입니다…'); return; } }
                 if (!gashuShareLoad(r.obj)) throw new Error('load');
-                S0.raw = r.raw; S0.lastBlob = res.blob; S0.lastTs = Number(r.obj.ts) || 0; S0.gone = 0; S0.lastAt = Date.now(); gashuShareLiveStart();
-                if (hop.tab && S0.pages.indexOf(hop.tab) >= 0 && hop.tab !== currentTab) switchTab(hop.tab);
+                if (S0.live) { S0.raw = r.raw; S0.lastBlob = res.blob; S0.lastTs = Number(r.obj.ts) || 0; S0.gone = 0; S0.lastAt = Date.now(); gashuShareLiveStart(); }
+                if (auto.tab && S0.pages.indexOf(auto.tab) >= 0 && auto.tab !== currentTab) switchTab(auto.tab);
                 say('');
               });
-            }).catch(function () { say('공유 암호를 입력해 주세요.'); }).then(function () { busy = false; if (btn) btn.disabled = false; });
+            }).catch(function (err) {
+              var code = err && err.code;
+              // 연결 문제면 통과 표시는 두고, 암호가 바뀌었거나 공유가 중지됐으면 지운다
+              if (code !== 'net' && S0.passDrop) S0.passDrop();
+              say(code === 'gone' ? '공유가 중지되었거나 없는 링크입니다.'
+                : code === 'net' ? '내용을 받아 오지 못했습니다. 연결을 확인하고 다시 눌러 주세요.'
+                : '공유 암호를 입력해 주세요.');
+            }).then(function () { busy = false; if (btn) btn.disabled = false; });
           }, 200);
         }
+        // 새로 고친 뒤에도 보던 탭으로 돌아오도록, 화면을 떠날 때 탭을 적어 둔다
+        window.addEventListener('pagehide', function () {
+          var S1 = window.__GASHU_SHARE__;
+          if (S1 && S1.unlocked && S1.passTab) S1.passTab(typeof currentTab === 'string' ? currentTab : '');
+        });
         if (gashuShareOn()) {
           var inp0 = document.getElementById('shareGatePwIn');
           if (inp0) setTimeout(function () { try { inp0.focus(); } catch (e) {} }, 50);
